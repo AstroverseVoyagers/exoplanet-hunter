@@ -1,0 +1,35 @@
+name: Exoplanet Scanner
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"   # Runs automatically every 6 hours (UTC)
+  workflow_dispatch:         # Lets you trigger it manually from the GitHub app
+
+permissions:
+  contents: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install lightkurve numpy matplotlib astropy
+
+      - name: Run exoplanet scanner
+        run: python scan_stars.py
+
+      - name: Save results back to repo
+        run: |
+          git config user.name "exoplanet-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add exoplanet_results.csv candidate_plots/
+          git diff --staged --quiet || git commit -m "Update exoplanet scan results"
+          git push
