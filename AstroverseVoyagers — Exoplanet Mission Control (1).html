@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AstroverseVoyagers — Exoplanet Mission Control</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0e1626;
+    --panel-2: #131e33;
+    --border: rgba(148, 163, 184, 0.16);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --pass: #34d399;
+    --fail: #f87171;
+    --warn: #fbbf24;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 18% 8%, #101f3b 0%, var(--bg) 58%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    padding: 14px;
+  }
+  .app { max-width: 1360px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 14px 16px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 14px;
+  }
+  .title h1 { font-size: 1.18rem; font-weight: 700; letter-spacing: 0.2px; }
+  .title p { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  button, .pill {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    padding: 7px 12px; border-radius: 999px; font-size: 0.78rem; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  button:hover, .pill:hover { border-color: var(--accent); color: #fff; }
+  .pill.active { background: rgba(56, 189, 248, 0.18); border-color: var(--accent); color: #7dd3fc; font-weight: 600; }
+  .btn-sync { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; font-weight: 600; }
+  .btn-sync:hover { background: rgba(52, 211, 153, 0.24); }
+
+  /* Quick Access Hub */
+  .hub-bar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 9px 14px; background: rgba(14, 22, 38, 0.82);
+    border: 1px solid var(--border); border-radius: 12px; font-size: 0.77rem;
+  }
+  .hub-bar span { color: var(--muted); font-weight: 600; margin-right: 4px; }
+  .hub-bar a {
+    color: #cbd5e1; text-decoration: none; padding: 4px 10px;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px;
+  }
+  .hub-bar a:hover { border-color: var(--accent); color: #fff; }
+
+  /* KPI Strip */
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  @media (max-width: 820px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 11px 13px;
+  }
+  .kpi .lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.45px; }
+  .kpi .num { font-size: 1.35rem; font-weight: 700; margin-top: 2px; }
+
+  /* Section Tabs */
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tab-btn {
+    padding: 9px 15px; border-radius: 10px; background: var(--panel);
+    border: 1px solid var(--border); font-size: 0.83rem; font-weight: 600; color: var(--muted);
+  }
+  .tab-btn.active { background: rgba(56, 189, 248, 0.16); border-color: var(--accent); color: #fff; }
+  .tab-pane { display: none; flex-direction: column; gap: 12px; }
+  .tab-pane.active { display: flex; }
+
+  .grid { display: grid; grid-template-columns: 1.65fr 1fr; gap: 12px; }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card-head h2 { font-size: 0.94rem; font-weight: 600; color: #f1f5f9; }
+  .sub { font-size: 0.76rem; color: var(--muted); }
+  canvas { width: 100%; display: block; border-radius: 10px; background: #050811; border: 1px solid var(--border); }
+  #skyCanvas { cursor: pointer; height: 470px; }
+  #orbitCanvas { height: 230px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.75rem; color: var(--muted); }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stat {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+  }
+  .stat .label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .stat .val { font-size: 0.9rem; font-weight: 600; margin-top: 2px; }
+  .badge {
+    display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+  }
+  .badge.pass { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.35); }
+  .badge.fail { background: rgba(248, 113, 113, 0.16); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.35); }
+  .badge.novel { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, 0.4); }
+  .badge.warn { background: rgba(251, 191, 36, 0.14); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.35); }
+  .badge.neutral { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.28); }
+  .actions-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.78rem; }
+  .link-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .link-row a {
+    color: #7dd3fc; text-decoration: none; font-weight: 600; font-size: 0.76rem;
+    padding: 5px 10px; border-radius: 8px; background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+  }
+  .link-row a:hover { background: rgba(56, 189, 248, 0.2); }
+  .plot-preview {
+    border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #050811;
+    display: flex; flex-direction: column; align-items: center; padding: 8px; gap: 6px;
+  }
+  .plot-preview img { width: 100%; border-radius: 6px; display: block; }
+  .slider-wrap { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: var(--muted); }
+  .search-input {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; width: 220px;
+  }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.4px; }
+  tr.row-item { cursor: pointer; transition: background 0.12s; }
+  tr.row-item:hover { background: rgba(56, 189, 248, 0.08); }
+  tr.row-item.selected { background: rgba(56, 189, 248, 0.16); }
+  .note-box {
+    font-size: 0.76rem; color: var(--warn); background: rgba(251, 191, 36, 0.08);
+    border: 1px solid rgba(251, 191, 36, 0.28); padding: 8px 11px; border-radius: 8px;
+  }
+  .novel-banner {
+    background: linear-gradient(120deg, rgba(167, 139, 250, 0.16), rgba(56, 189, 248, 0.08));
+    border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 12px; padding: 12px 14px;
+    font-size: 0.82rem; line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="title">
+      <h1>AstroverseVoyagers — Exoplanet Mission Control</h1>
+      <p id="syncStatus">Loading live GitHub data from AstroverseVoyagers/exoplanet-hunter...</p>
+    </div>
+    <div class="controls">
+      <button class="btn-sync" id="syncBtn">↻ Sync Live GitHub Data</button>
+    </div>
+  </header>
+
+  <nav class="hub-bar">
+    <span>Quick Links:</span>
+    <a href="https://github.com/AstroverseVoyagers/exoplanet-hunter" target="_blank" rel="noopener">GitHub Repo</a>
+    <a href="https://github.com/AstroverseVoyagers/exoplanet-hunter/actions" target="_blank" rel="noopener">Actions Runs</a>
+    <a href="https://github.com/AstroverseVoyagers/exoplanet-hunter/blob/main/exoplanet_results.csv" target="_blank" rel="noopener">All Results CSV</a>
+    <a href="https://github.com/AstroverseVoyagers/exoplanet-hunter/blob/main/potential_discoveries.csv" target="_blank" rel="noopener">Potential Discoveries CSV</a>
+    <a href="https://github.com/AstroverseVoyagers/exoplanet-hunter/tree/main/candidate_plots" target="_blank" rel="noopener">Saved Plots</a>
+    <a href="https://github.com/AstroverseVoyagers/exoplanet-hunter/blob/main/targets.txt" target="_blank" rel="noopener">targets.txt</a>
+    <a href="https://colab.research.google.com/drive/1EqKPkZLXtyiNPLQUSg2HFYrI-h3LJA8s" target="_blank" rel="noopener">Colab Workbench</a>
+  </nav>
+
+  <section class="kpis" id="kpiStrip"></section>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="mapTab">🌌 All-Sky Map & Orbit Viewer</button>
+    <button class="tab-btn" data-tab="novelTab">✨ Low-Info / Unlisted Discoveries (<span id="novelCount">0</span>)</button>
+    <button class="tab-btn" data-tab="allTab">📋 All Scanned Stars (<span id="allCount">0</span>)</button>
+  </div>
+
+  <!-- TAB 1: SKY MAP + ORBIT INSPECTOR -->
+  <div class="tab-pane active" id="mapTab">
+    <div class="grid">
+      <section class="card">
+        <div class="card-head">
+          <h2>All-Sky Celestial Map (Every Candidate Visible)</h2>
+          <div class="controls">
+            <button class="pill active" data-filter="PASS">All PASS</button>
+            <button class="pill" data-filter="NOVEL">Unlisted / Low-Info</button>
+            <button class="pill" data-filter="ALL">PASS + FAIL</button>
+            <button class="pill" data-filter="FAIL">FAIL Only</button>
+          </div>
+        </div>
+        <canvas id="skyCanvas"></canvas>
+        <div class="legend">
+          <span><span class="dot" style="background:#34d399; box-shadow:0 0 8px #34d399;"></span>PASS (Exact RA/Dec)</span>
+          <span><span class="dot" style="background:#a78bfa; box-shadow:0 0 8px #a78bfa;"></span>Unlisted / Low-Info Candidate</span>
+          <span><span class="dot" style="background:#f87171;"></span>FAIL (Artifact / EB)</span>
+          <span><span class="dot" style="background:#fbbf24; border:1px dashed #fff;"></span>Wrapped Grid Slot (pending RA/Dec)</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 id="selectedTitle">Select a Star</h2>
+          <span id="selectedBadge" class="badge pass">—</span>
+        </div>
+        <canvas id="orbitCanvas"></canvas>
+        <div class="actions-row">
+          <div class="slider-wrap">
+            <button id="togglePlay">Pause</button>
+            <label for="speedRange">Speed</label>
+            <input id="speedRange" type="range" min="0.2" max="4" step="0.2" value="1.2" />
+          </div>
+          <span class="sub" id="coordLabel">—</span>
+        </div>
+        <div class="stats" id="statsGrid"></div>
+        <div class="link-row" id="starLinks"></div>
+        <div id="coordNote" class="note-box" style="display:none;"></div>
+        <div class="plot-preview" id="plotBox" style="display:none;">
+          <span class="sub" id="plotCaption">Saved GitHub Diagnostic Plot</span>
+          <img id="plotImg" alt="Saved candidate light curve plot" />
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- TAB 2: LOW-INFO / UNLISTED POTENTIAL DISCOVERIES -->
+  <div class="tab-pane" id="novelTab">
+    <div class="novel-banner">
+      <strong>Unlisted / Low-Info Exoplanet Watchlist:</strong> Stars below passed automated vetting (<code>PASS (CANDIDATE)</code>) and have <strong>zero or low confirmed exoplanet records</strong> in the NASA Exoplanet Archive / Google search. <strong>HIGH</strong> priority (<code>Power ≥ 100</code>) means worth immediate 3-sector vetting in Colab; <strong>LOW</strong> priority (<code>Power &lt; 100</code>) is often noise—always inspect the saved plot and ExoFOP link first.
+    </div>
+    <section class="card">
+      <div class="card-head">
+        <h2>Potential New Discoveries (Synced from <code>potential_discoveries.csv</code>)</h2>
+        <input class="search-input" id="novelSearch" type="text" placeholder="Filter watchlist..." />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Star</th>
+              <th>TIC ID</th>
+              <th>Priority</th>
+              <th>Period (d)</th>
+              <th>Depth</th>
+              <th>Power</th>
+              <th>Est. Size</th>
+              <th>Temp (K)</th>
+              <th>Odd/Even</th>
+              <th>Sec. SNR</th>
+              <th>Verify</th>
+            </tr>
+          </thead>
+          <tbody id="novelBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- TAB 3: FULL DATABASE OF ALL SCANNED STARS -->
+  <div class="tab-pane" id="allTab">
+    <section class="card">
+      <div class="card-head">
+        <h2>Complete Scan Log (<code>exoplanet_results.csv</code>)</h2>
+        <div class="controls">
+          <button class="pill active" data-allfilter="EVERY">All Rows</button>
+          <button class="pill" data-allfilter="PASS">PASS</button>
+          <button class="pill" data-allfilter="FAIL">FAIL</button>
+          <button class="pill" data-allfilter="NO_DATA">NO_DATA</button>
+          <input class="search-input" id="allSearch" type="text" placeholder="Search star, TIC, status..." />
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Star</th>
+              <th>TIC ID</th>
+              <th>Pipeline</th>
+              <th>Constellation / Slot</th>
+              <th>Period (d)</th>
+              <th>Depth</th>
+              <th>Power</th>
+              <th>Est. Size</th>
+              <th>Temp (K)</th>
+              <th>Odd/Even</th>
+              <th>Sec. SNR</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="allBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+const BASE_RAW = "https://raw.githubusercontent.com/AstroverseVoyagers/exoplanet-hunter/main/";
+const RESULTS_URL = BASE_RAW + "exoplanet_results.csv";
+const NOVEL_URL = BASE_RAW + "potential_discoveries.csv";
+
+// Verified J2000 coordinates for known targets (used when CSV lacks RA/Dec)
+const KNOWN_COORDS = {
+  "TIC 261136679": { ra: 84.29, dec: -80.47, constellation: "Mensa", alias: "Pi Mensae" },
+  "PI MENSAE":     { ra: 84.29, dec: -80.47, constellation: "Mensa" },
+  "HD 63433":      { ra: 117.48, dec: 27.36, constellation: "Gemini" },
+  "AU MIC":        { ra: 311.29, dec: -31.34, constellation: "Microscopium" },
+  "HD 209458":     { ra: 330.79, dec: 18.88, constellation: "Pegasus" },
+  "HD 189733":     { ra: 300.18, dec: 22.71, constellation: "Vulpecula" }
+};
+
+// Known confirmed hosts (fallback when potential_discoveries.csv hasn't run yet)
+const KNOWN_HOSTS = new Set(["HD 63433", "AU MIC", "HD 209458", "HD 189733", "TIC 261136679", "PI MENSAE"]);
+
+// Embedded snapshot from AstroverseVoyagers/exoplanet-hunter (auto-replaced on live sync)
+let allRows = [
+  { star: "TIC 261136679", tic: "261136679", pipeline: "SPOC", period: 6.2696, depth: 0.00019, power: 777.52, r_earth: 1.71, teq: 1098, oddEven: 3.54, secSnr: -1.46, status: "FAIL (ODD_EVEN_FAIL)", ra: null, dec: null },
+  { star: "HD 63433", tic: "130181866", pipeline: "SPOC", period: 7.1023, depth: 0.00029, power: 514.37, r_earth: 1.69, teq: 887, oddEven: 1.89, secSnr: -0.73, status: "PASS (CANDIDATE)", ra: null, dec: null },
+  { star: "AU Mic", tic: "441420236", pipeline: "SPOC", period: 8.7886, depth: 0.00168, power: 4572.67, r_earth: 3.13, teq: 738, oddEven: 0.00, secSnr: 0.31, status: "PASS (CANDIDATE)", ra: null, dec: null },
+  { star: "HD 209458", tic: "420814525", pipeline: "SPOC", period: 3.5251, depth: 0.01490, power: 1190093.22, r_earth: 15.81, teq: 1366, oddEven: 0.66, secSnr: 1.41, status: "PASS (CANDIDATE)", ra: null, dec: null },
+  { star: "HD 189733", tic: "256364928", pipeline: "SPOC", period: 2.2184, depth: 0.02365, power: 2563836.26, r_earth: 13.04, teq: 1070, oddEven: 0.00, secSnr: 0.90, status: "PASS (CANDIDATE)", ra: null, dec: null },
+  { star: "HD 178186", tic: "", pipeline: "NONE", period: 0, depth: 0, power: 0, r_earth: 0, teq: 0, oddEven: 0, secSnr: 0, status: "NO_DATA", ra: null, dec: null },
+  { star: "HD 23070", tic: "", pipeline: "NONE", period: 0, depth: 0, power: 0, r_earth: 0, teq: 0, oddEven: 0, secSnr: 0, status: "NO_DATA", ra: null, dec: null },
+  { star: "HD 109295", tic: "", pipeline: "NONE", period: 0, depth: 0, power: 0, r_earth: 0, teq: 0, oddEven: 0, secSnr: 0, status: "NO_DATA", ra: null, dec: null },
+  { star: "HIP 75734", tic: "383523717", pipeline: "SPOC", period: 10.0814, depth: 0.00040, power: 38.91, r_earth: 3.61, teq: 1089, oddEven: 1.35, secSnr: -0.25, status: "PASS (CANDIDATE)", ra: null, dec: null },
+  { star: "HD 47266", tic: "", pipeline: "NONE", period: 0, depth: 0, power: 0, r_earth: 0, teq: 0, oddEven: 0, secSnr: 0, status: "NO_DATA", ra: null, dec: null },
+  { star: "HIP 16709", tic: "90694666", pipeline: "SPOC", period: 8.0892, depth: 0.00065, power: 24.31, r_earth: 2.31, teq: 682, oddEven: 0.00, secSnr: -0.53, status: "PASS (CANDIDATE)", ra: null, dec: null },
+  { star: "HD 104910", tic: "", pipeline: "NONE", period: 0, depth: 0, power: 0, r_earth: 0, teq: 0, oddEven: 0, secSnr: 0, status: "NO_DATA", ra: null, dec: null },
+  { star: "HIP 6331", tic: "", pipeline: "NONE", period: 0, depth: 0, power: 0, r_earth: 0, teq: 0, oddEven: 0, secSnr: 0, status: "NO_DATA", ra: null, dec: null },
+  { star: "HIP 115203", tic: "", pipeline: "NONE", period: 0, depth: 0, power: 0, r_earth: 0, teq: 0, oddEven: 0, secSnr: 0, status: "NO_DATA", ra: null, dec: null },
+  { star: "HIP 7730", tic: "", pipeline: "NONE", period: 0, depth: 0, power: 0, r_earth: 0, teq: 0, oddEven: 0, secSnr: 0, status: "NO_DATA", ra: null, dec: null },
+  { star: "HD 136716", tic: "", pipeline: "NONE", period: 0, depth: 0, power: 0, r_earth: 0, teq: 0, oddEven: 0, secSnr: 0, status: "NO_DATA", ra: null, dec: null },
+  { star: "HIP 59756", tic: "", pipeline: "NONE", period: 0, depth: 0, power: 0, r_earth: 0, teq: 0, oddEven: 0, secSnr: 0, status: "NO_DATA", ra: null, dec: null },
+  { star: "HIP 84257", tic: "", pipeline: "NONE", period: 0, depth: 0, power: 0, r_earth: 0, teq: 0, oddEven: 0, secSnr: 0, status: "NO_DATA", ra: null, dec: null },
+  { star: "HD 83950", tic: "446127290", pipeline: "SPOC", period: 0.5000, depth: 0.23342, power: 878185927.45, r_earth: 62.55, teq: 2544, oddEven: 11.38, secSnr: -37.20, status: "FAIL (TOO_DEEP, ODD_EVEN_FAIL)", ra: null, dec: null },
+  { star: "TIC 426750785", tic: "426750785", pipeline: "QLP", period: 6.5732, depth: 0.03596, power: 4992.13, r_earth: 234.78, teq: 2645, oddEven: 26.56, secSnr: -0.21, status: "FAIL (TOO_DEEP, ODD_EVEN_FAIL)", ra: null, dec: null }
+];
+
+let novelSet = new Set(["HIP 75734", "HIP 16709"]);
+let novelRows = [];
+let mapFilter = "PASS";
+let allFilter = "EVERY";
+let selected = null;
+let playing = true;
+let speed = 1.2;
+let angle = 0;
+
+function enrichRows(list) {
+  return list.map(t => {
+    const key = t.star.trim().toUpperCase();
+    const known = KNOWN_COORDS[key] || {};
+    const ra = Number.isFinite(t.ra) ? t.ra : (known.ra ?? null);
+    const dec = Number.isFinite(t.dec) ? t.dec : (known.dec ?? null);
+    const isPass = (t.status || "").toUpperCase().includes("PASS");
+    const isFail = (t.status || "").toUpperCase().includes("FAIL");
+    const isNovel = isPass && (novelSet.has(key) || (novelRows.length === 0 && !KNOWN_HOSTS.has(key)));
+    return {
+      ...t,
+      ra, dec,
+      constellation: known.constellation || (ra !== null ? "Sky Mapped" : "Pending Coords"),
+      alias: known.alias || "",
+      isPass, isFail, isNovel,
+      priority: isNovel ? (t.power >= 100 ? "HIGH" : "LOW (weak power)") : "KNOWN / CHECKED"
+    };
+  });
+}
+
+function rebuildNovelFromAll() {
+  if (novelRows.length === 0) {
+    novelRows = allRows.filter(r => r.isNovel);
+  }
+}
+
+function updateKPIs() {
+  const total = allRows.length;
+  const passCount = allRows.filter(r => r.isPass).length;
+  const failCount = allRows.filter(r => r.isFail).length;
+  const noData = allRows.filter(r => r.status === "NO_DATA" || r.status === "ERROR").length;
+  const nCount = novelRows.length;
+
+  document.getElementById("novelCount").textContent = nCount;
+  document.getElementById("allCount").textContent = total;
+  document.getElementById("kpiStrip").innerHTML = `
+    <div class="kpi"><div class="lbl">Total Scanned</div><div class="num" style="color:#f8fafc;">${total}</div></div>
+    <div class="kpi"><div class="lbl">PASS (Candidates)</div><div class="num" style="color:var(--pass);">${passCount}</div></div>
+    <div class="kpi"><div class="lbl">Unlisted / Low-Info</div><div class="num" style="color:var(--purple);">${nCount}</div></div>
+    <div class="kpi"><div class="lbl">Flagged / Artifacts</div><div class="num" style="color:var(--fail);">${failCount}</div></div>
+    <div class="kpi"><div class="lbl">No Data / Errors</div><div class="num" style="color:var(--muted);">${noData}</div></div>
+  `;
+}
+
+// Deterministic background starfield
+const bgStars = Array.from({ length: 200 }, (_, i) => {
+  const s = Math.sin(i * 12.9898) * 43758.5453;
+  const r = s - Math.floor(s);
+  const s2 = Math.sin(i * 78.233) * 19341.123;
+  const r2 = s2 - Math.floor(s2);
+  return { ra: r * 360, dec: (r2 - 0.5) * 170, size: 0.7 + (i % 3) * 0.45, alpha: 0.18 + (i % 5) * 0.1 };
+});
+
+function mapTargets() {
+  return allRows.filter(t => {
+    if (!t.isPass && !t.isFail) return false;
+    if (mapFilter === "PASS") return t.isPass;
+    if (mapFilter === "NOVEL") return t.isNovel;
+    if (mapFilter === "FAIL") return t.isFail;
+    return true;
+  });
+}
+
+function projectSky(raDeg, decDeg, w, h, unmappedArea) {
+  const padX = 28, padY = 24;
+  const skyH = h - unmappedArea;
+  const cx = w / 2, cy = skyH / 2 + 4;
+  const rx = (w - padX * 2) / 2;
+  const ry = (skyH - padY * 2) / 2;
+  const lon = (180 - raDeg) / 180;
+  const latRad = (decDeg * Math.PI) / 180;
+  const yNorm = Math.sin(latRad);
+  const xScale = Math.sqrt(Math.max(0.05, 1 - yNorm * yNorm * 0.85));
+  return { x: cx + lon * rx * xScale, y: cy - yNorm * ry };
+}
+
+const skyCanvas = document.getElementById("skyCanvas");
+const skyCtx = skyCanvas.getContext("2d");
+let hitPoints = [];
+
+function resizeCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.max(300, Math.round(rect.width * dpr));
+  canvas.height = Math.max(220, Math.round(rect.height * dpr));
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w: rect.width, h: rect.height };
+}
+
+function drawSky() {
+  const { w, h } = resizeCanvas(skyCanvas);
+  const list = mapTargets();
+  const mapped = list.filter(t => t.ra !== null && t.dec !== null);
+  const unmapped = list.filter(t => t.ra === null || t.dec === null);
+
+  // Dynamically size wrapped grid zone at bottom so NO star ever clips off-screen
+  const cols = Math.max(2, Math.floor((w - 36) / 138));
+  const uRows = Math.max(1, Math.ceil(unmapped.length / cols));
+  const unmappedArea = unmapped.length > 0 ? Math.min(180, 38 + uRows * 26) : 20;
+
+  skyCtx.clearRect(0, 0, w, h);
+
+  const skyH = h - unmappedArea;
+  const cx = w / 2, cy = skyH / 2 + 4;
+  const rx = (w - 56) / 2, ry = (skyH - 48) / 2;
+
+  skyCtx.save();
+  skyCtx.beginPath();
+  skyCtx.ellipse(cx, cy, Math.max(60, rx), Math.max(60, ry), 0, 0, Math.PI * 2);
+  const grad = skyCtx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(60, rx));
+  grad.addColorStop(0, "#0b162d");
+  grad.addColorStop(1, "#050914");
+  skyCtx.fillStyle = grad;
+  skyCtx.fill();
+  skyCtx.strokeStyle = "rgba(148,163,184,0.32)";
+  skyCtx.lineWidth = 1;
+  skyCtx.stroke();
+  skyCtx.clip();
+
+  // Gridlines
+  skyCtx.strokeStyle = "rgba(148,163,184,0.12)";
+  skyCtx.lineWidth = 0.8;
+  for (let d = -60; d <= 60; d += 30) {
+    skyCtx.beginPath();
+    for (let r = 0; r <= 360; r += 5) {
+      const p = projectSky(r, d, w, h, unmappedArea);
+      r === 0 ? skyCtx.moveTo(p.x, p.y) : skyCtx.lineTo(p.x, p.y);
+    }
+    skyCtx.stroke();
+  }
+  for (let r = 0; r <= 360; r += 45) {
+    skyCtx.beginPath();
+    for (let d = -85; d <= 85; d += 5) {
+      const p = projectSky(r, d, w, h, unmappedArea);
+      d === -85 ? skyCtx.moveTo(p.x, p.y) : skyCtx.lineTo(p.x, p.y);
+    }
+    skyCtx.stroke();
+  }
+
+  bgStars.forEach(s => {
+    const p = projectSky(s.ra, s.dec, w, h, unmappedArea);
+    skyCtx.fillStyle = `rgba(226,232,240,${s.alpha})`;
+    skyCtx.beginPath();
+    skyCtx.arc(p.x, p.y, s.size, 0, Math.PI * 2);
+    skyCtx.fill();
+  });
+  skyCtx.restore();
+
+  // Labels
+  skyCtx.fillStyle = "#64748b";
+  skyCtx.font = "10.5px sans-serif";
+  skyCtx.textAlign = "center";
+  skyCtx.fillText("Celestial Equator (0°)", cx, cy + 12);
+  skyCtx.fillText("+90° N", cx, cy - ry + 12);
+  skyCtx.fillText("-90° S", cx, cy + ry - 6);
+  skyCtx.textAlign = "left";
+  skyCtx.fillText("24h", cx - rx + 6, cy - 6);
+  skyCtx.textAlign = "right";
+  skyCtx.fillText("0h", cx + rx - 6, cy - 6);
+
+  hitPoints = [];
+
+  // Draw mapped stars
+  mapped.forEach(t => {
+    const p = projectSky(t.ra, t.dec, w, h, unmappedArea);
+    const isSel = selected && selected.star === t.star;
+    const color = t.isNovel ? "#a78bfa" : (t.isPass ? "#34d399" : "#f87171");
+
+    if (isSel) {
+      skyCtx.beginPath();
+      skyCtx.arc(p.x, p.y, 13, 0, Math.PI * 2);
+      skyCtx.strokeStyle = "#38bdf8";
+      skyCtx.lineWidth = 2;
+      skyCtx.stroke();
+    }
+    skyCtx.beginPath();
+    skyCtx.arc(p.x, p.y, isSel ? 6.5 : 5, 0, Math.PI * 2);
+    skyCtx.fillStyle = color;
+    skyCtx.shadowColor = color;
+    skyCtx.shadowBlur = isSel ? 14 : 9;
+    skyCtx.fill();
+    skyCtx.shadowBlur = 0;
+
+    skyCtx.fillStyle = isSel ? "#fff" : "#cbd5e1";
+    skyCtx.font = isSel ? "bold 11.5px sans-serif" : "10.5px sans-serif";
+    skyCtx.textAlign = "left";
+    skyCtx.fillText(t.alias || t.star, p.x + 10, p.y + 4);
+    hitPoints.push({ x: p.x, y: p.y, t });
+  });
+
+  // Draw wrapped grid for unmapped stars (ALL visible!)
+  if (unmapped.length > 0) {
+    const topY = h - unmappedArea + 6;
+    skyCtx.strokeStyle = "rgba(148,163,184,0.18)";
+    skyCtx.beginPath();
+    skyCtx.moveTo(14, topY);
+    skyCtx.lineTo(w - 14, topY);
+    skyCtx.stroke();
+
+    skyCtx.fillStyle = "#94a3b8";
+    skyCtx.textAlign = "left";
+    skyCtx.font = "10.5px sans-serif";
+    skyCtx.fillText(`Pending RA/Dec (${unmapped.length} visible — add RA/Dec in scan_stars.py to plot exact sky position):`, 18, topY + 15);
+
+    const colW = (w - 36) / cols;
+    unmapped.forEach((t, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const x = 24 + col * colW;
+      const y = topY + 34 + row * 24;
+      const isSel = selected && selected.star === t.star;
+      const color = t.isNovel ? "#a78bfa" : (t.isPass ? "#fbbf24" : "#f87171");
+
+      skyCtx.save();
+      skyCtx.setLineDash([2, 2]);
+      skyCtx.beginPath();
+      skyCtx.arc(x, y, isSel ? 9 : 7, 0, Math.PI * 2);
+      skyCtx.strokeStyle = isSel ? "#38bdf8" : color;
+      skyCtx.lineWidth = isSel ? 2 : 1.1;
+      skyCtx.stroke();
+      skyCtx.restore();
+
+      skyCtx.beginPath();
+      skyCtx.arc(x, y, 4.2, 0, Math.PI * 2);
+      skyCtx.fillStyle = color;
+      skyCtx.fill();
+
+      skyCtx.fillStyle = isSel ? "#fff" : (t.isNovel ? "#ddd6fe" : "#fde68a");
+      skyCtx.font = isSel ? "bold 10.8px sans-serif" : "10.2px sans-serif";
+      skyCtx.textAlign = "left";
+      skyCtx.fillText(t.star, x + 11, y + 3.5);
+      hitPoints.push({ x, y, t });
+    });
+  }
+}
+
+skyCanvas.addEventListener("click", (e) => {
+  const rect = skyCanvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  let best = null, minD = 24;
+  hitPoints.forEach(hp => {
+    const d = Math.hypot(hp.x - mx, hp.y - my);
+    if (d < minD) { minD = d; best = hp.t; }
+  });
+  if (best) selectTarget(best);
+});
+
+function selectTarget(t) {
+  selected = t;
+  document.getElementById("selectedTitle").textContent = t.alias ? `${t.alias} (${t.star})` : t.star;
+  const badge = document.getElementById("selectedBadge");
+  if (t.isNovel) {
+    badge.textContent = "UNLISTED / LOW-INFO";
+    badge.className = "badge novel";
+  } else if (t.isPass) {
+    badge.textContent = t.status;
+    badge.className = "badge pass";
+  } else {
+    badge.textContent = t.status;
+    badge.className = "badge fail";
+  }
+
+  document.getElementById("coordLabel").textContent =
+    t.ra !== null ? `RA ${t.ra.toFixed(2)}° · Dec ${t.dec.toFixed(2)}° (${t.constellation})` : "Pending RA/Dec";
+
+  document.getElementById("statsGrid").innerHTML = `
+    <div class="stat"><div class="label">TIC ID / Pipeline</div><div class="val">${t.tic || "—"} (${t.pipeline})</div></div>
+    <div class="stat"><div class="label">BLS Power Score</div><div class="val">${t.power ? t.power.toFixed(1) : "—"}</div></div>
+    <div class="stat"><div class="label">Orbital Period</div><div class="val">${t.period ? t.period.toFixed(4) + " d" : "—"}</div></div>
+    <div class="stat"><div class="label">Est. Size / Depth</div><div class="val">${t.r_earth ? t.r_earth.toFixed(2) + " R⊕ (" + (t.depth * 100).toFixed(3) + "%)" : "—"}</div></div>
+    <div class="stat"><div class="label">Eq. Temperature</div><div class="val">${t.teq ? Math.round(t.teq) + " K" : "—"}</div></div>
+    <div class="stat"><div class="label">Odd/Even · Sec SNR</div><div class="val">${t.oddEven.toFixed(2)}σ · ${t.secSnr.toFixed(2)}</div></div>
+  `;
+
+  const encStar = encodeURIComponent(t.star);
+  document.getElementById("starLinks").innerHTML = `
+    <a href="https://exofop.ipac.caltech.edu/tess/target.php?id=${t.tic}" target="_blank" rel="noopener">ExoFOP-TESS ↗</a>
+    <a href="https://exoplanetarchive.ipac.caltech.edu/" target="_blank" rel="noopener">NASA Archive ↗</a>
+    <a href="https://simbad.cds.unistra.fr/simbad/sim-basic?Ident=${encStar}" target="_blank" rel="noopener">SIMBAD ↗</a>
+    <a href="https://www.google.com/search?q=${encodeURIComponent(t.star + ' exoplanet OR TOI')}" target="_blank" rel="noopener">Google Check ↗</a>
+  `;
+
+  const note = document.getElementById("coordNote");
+  if (t.ra === null) {
+    note.style.display = "block";
+    note.textContent = "Shown in the wrapped pending-coordinates grid at the bottom so no candidate is hidden. Once scan_stars.py writes RA and Dec columns, it moves to its exact J2000 sky position automatically.";
+  } else {
+    note.style.display = "none";
+  }
+
+  // Load saved GitHub PNG plot if PASS
+  const plotBox = document.getElementById("plotBox");
+  const plotImg = document.getElementById("plotImg");
+  if (t.isPass) {
+    const file = t.star.replace(/\s+/g, "_") + ".png";
+    plotImg.src = BASE_RAW + "candidate_plots/" + file;
+    plotBox.style.display = "flex";
+    document.getElementById("plotCaption").textContent = `Saved Diagnostic Plot: candidate_plots/${file}`;
+    plotImg.onerror = () => { plotBox.style.display = "none"; };
+  } else {
+    plotBox.style.display = "none";
+  }
+
+  renderAllTable();
+  drawSky();
+}
+
+// Orbit animation
+const orbitCanvas = document.getElementById("orbitCanvas");
+const orbitCtx = orbitCanvas.getContext("2d");
+
+function drawOrbit() {
+  const { w, h } = resizeCanvas(orbitCanvas);
+  orbitCtx.clearRect(0, 0, w, h);
+  if (!selected || !selected.period) {
+    requestAnimationFrame(drawOrbit);
+    return;
+  }
+  const cx = w / 2, cy = h / 2 - 4;
+  const rx = Math.min(w * 0.39, 170);
+  const ry = rx * 0.33;
+  const starR = 23;
+  const teq = selected.teq || 900;
+  const starColor = teq > 1200 ? "#fde68a" : teq > 850 ? "#fed7aa" : "#fca5a5";
+
+  orbitCtx.strokeStyle = "rgba(148,163,184,0.32)";
+  orbitCtx.lineWidth = 1.3;
+  orbitCtx.beginPath();
+  orbitCtx.ellipse(cx, cy, rx, ry, 0, Math.PI, Math.PI * 2);
+  orbitCtx.stroke();
+
+  const px = cx + Math.cos(angle) * rx;
+  const py = cy + Math.sin(angle) * ry;
+  const isFront = Math.sin(angle) > 0;
+  const isTransiting = isFront && Math.abs(px - cx) < starR + 3;
+  const planetR = Math.max(4, Math.min(12, 3.0 + Math.sqrt(selected.r_earth || 1) * 1.8));
+  const planetColor = selected.isNovel ? "#a78bfa" : (selected.r_earth > 8 ? "#60a5fa" : "#34d399");
+
+  const drawPlanet = () => {
+    orbitCtx.beginPath();
+    orbitCtx.arc(px, py, planetR, 0, Math.PI * 2);
+    orbitCtx.fillStyle = planetColor;
+    orbitCtx.shadowColor = planetColor;
+    orbitCtx.shadowBlur = isTransiting ? 14 : 6;
+    orbitCtx.fill();
+    orbitCtx.shadowBlur = 0;
+  };
+  if (!isFront) drawPlanet();
+
+  const sGrad = orbitCtx.createRadialGradient(cx, cy, 3, cx, cy, starR * 1.9);
+  sGrad.addColorStop(0, "#ffffff");
+  sGrad.addColorStop(0.35, starColor);
+  sGrad.addColorStop(1, "rgba(253,230,138,0)");
+  orbitCtx.fillStyle = sGrad;
+  orbitCtx.beginPath();
+  orbitCtx.arc(cx, cy, starR * 1.9, 0, Math.PI * 2);
+  orbitCtx.fill();
+
+  orbitCtx.fillStyle = isTransiting ? "#fbbf24" : starColor;
+  orbitCtx.beginPath();
+  orbitCtx.arc(cx, cy, starR, 0, Math.PI * 2);
+  orbitCtx.fill();
+
+  orbitCtx.strokeStyle = "rgba(148,163,184,0.48)";
+  orbitCtx.lineWidth = 1.3;
+  orbitCtx.beginPath();
+  orbitCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI);
+  orbitCtx.stroke();
+
+  if (isFront) drawPlanet();
+
+  orbitCtx.font = "600 11px sans-serif";
+  orbitCtx.textAlign = "center";
+  if (isTransiting) {
+    orbitCtx.fillStyle = "#34d399";
+    orbitCtx.fillText(`● TRANSIT (−${(selected.depth * 100).toFixed(3)}% starlight)`, cx, h - 12);
+  } else {
+    orbitCtx.fillStyle = "#94a3b8";
+    orbitCtx.fillText(`Period: ${selected.period.toFixed(2)} d · Power: ${selected.power.toFixed(1)}`, cx, h - 12);
+  }
+
+  if (playing) {
+    angle = (angle + 0.028 * (6 / Math.max(1.5, selected.period)) * speed) % (Math.PI * 2);
+  }
+  requestAnimationFrame(drawOrbit);
+}
+
+function renderNovelTable() {
+  const q = (document.getElementById("novelSearch").value || "").toLowerCase();
+  const rows = novelRows.filter(t => !q || t.star.toLowerCase().includes(q) || String(t.tic).includes(q));
+  const tbody = document.getElementById("novelBody");
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="11" style="color:var(--muted);padding:14px;">No unlisted/low-info candidates match right now.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(t => {
+    const isHigh = String(t.priority || "").toUpperCase().startsWith("HIGH");
+    return `
+      <tr class="row-item" data-star="${t.star}">
+        <td><strong>${t.star}</strong></td>
+        <td>${t.tic}</td>
+        <td><span class="badge ${isHigh ? "novel" : "warn"}">${t.priority || (t.power >= 100 ? "HIGH" : "LOW")}</span></td>
+        <td>${t.period ? Number(t.period).toFixed(4) : "—"}</td>
+        <td>${t.depth ? (Number(t.depth) * 100).toFixed(3) + "%" : "—"}</td>
+        <td>${t.power ? Number(t.power).toFixed(1) : "—"}</td>
+        <td>${t.r_earth ? Number(t.r_earth).toFixed(2) + " R⊕" : "—"}</td>
+        <td>${t.teq ? Math.round(t.teq) : "—"}</td>
+        <td>${t.oddEven !== undefined ? Number(t.oddEven).toFixed(2) + "σ" : "—"}</td>
+        <td>${t.secSnr !== undefined ? Number(t.secSnr).toFixed(2) : "—"}</td>
+        <td><a href="https://exofop.ipac.caltech.edu/tess/target.php?id=${t.tic}" target="_blank" rel="noopener" style="color:#7dd3fc;">ExoFOP ↗</a></td>
+      </tr>
+    `;
+  }).join("");
+
+  tbody.querySelectorAll("tr.row-item").forEach(tr => {
+    tr.addEventListener("click", (e) => {
+      if (e.target.tagName === "A") return;
+      const found = allRows.find(x => x.star === tr.dataset.star);
+      if (found) {
+        switchTab("mapTab");
+        selectTarget(found);
+      }
+    });
+  });
+}
+
+function renderAllTable() {
+  const q = (document.getElementById("allSearch").value || "").toLowerCase();
+  const rows = allRows.filter(t => {
+    if (allFilter === "PASS" && !t.isPass) return false;
+    if (allFilter === "FAIL" && !t.isFail) return false;
+    if (allFilter === "NO_DATA" && (t.isPass || t.isFail)) return false;
+    if (q && !t.star.toLowerCase().includes(q) && !String(t.tic).includes(q) && !t.status.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const tbody = document.getElementById("allBody");
+  tbody.innerHTML = rows.map(t => {
+    const bClass = t.isNovel ? "novel" : (t.isPass ? "pass" : (t.isFail ? "fail" : "neutral"));
+    const bText = t.isNovel ? "PASS · UNLISTED" : (t.isPass ? "PASS" : (t.isFail ? "FAIL" : t.status));
+    return `
+      <tr class="row-item ${selected && selected.star === t.star ? "selected" : ""}" data-star="${t.star}">
+        <td><strong>${t.star}</strong></td>
+        <td>${t.tic || "—"}</td>
+        <td>${t.pipeline}</td>
+        <td>${t.constellation}</td>
+        <td>${t.period ? t.period.toFixed(4) : "—"}</td>
+        <td>${t.depth ? (t.depth * 100).toFixed(3) + "%" : "—"}</td>
+        <td>${t.power ? t.power.toFixed(1) : "—"}</td>
+        <td>${t.r_earth ? t.r_earth.toFixed(2) + " R⊕" : "—"}</td>
+        <td>${t.teq ? Math.round(t.teq) : "—"}</td>
+        <td>${t.isPass || t.isFail ? t.oddEven.toFixed(2) + "σ" : "—"}</td>
+        <td>${t.isPass || t.isFail ? t.secSnr.toFixed(2) : "—"}</td>
+        <td><span class="badge ${bClass}">${bText}</span></td>
+      </tr>
+    `;
+  }).join("");
+
+  tbody.querySelectorAll("tr.row-item").forEach(tr => {
+    tr.addEventListener("click", () => {
+      const found = allRows.find(x => x.star === tr.dataset.star);
+      if (found && (found.isPass || found.isFail)) {
+        switchTab("mapTab");
+        selectTarget(found);
+      }
+    });
+  });
+}
+
+function parseCSVLine(line) {
+  const out = [];
+  let cur = "", inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { inQuotes = !inQuotes; }
+    else if (ch === ',' && !inQuotes) { out.push(cur.trim()); cur = ""; }
+    else { cur += ch; }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/).filter(Boolean);
+  if (lines.length < 2) return [];
+  const headers = parseCSVLine(lines[0]);
+  return lines.slice(1).map(line => {
+    const cols = parseCSVLine(line);
+    const obj = {};
+    headers.forEach((h, i) => { obj[h.toLowerCase()] = (cols[i] || "").trim(); });
+    // Support future rows written with RA/Dec even if header lacked them
+    if (cols.length >= 13) {
+      if (!obj.ra && cols[11]) obj.ra = cols[11];
+      if (!obj.dec && cols[12]) obj.dec = cols[12];
+    }
+    return obj;
+  });
+}
+
+async function syncAll() {
+  const statusEl = document.getElementById("syncStatus");
+  statusEl.textContent = "Syncing live CSV files from GitHub...";
+  let loadedNovel = false;
+  try {
+    const nRes = await fetch(NOVEL_URL + "?t=" + Date.now());
+    if (nRes.ok) {
+      const nParsed = parseCSV(await nRes.text());
+      novelSet = new Set(nParsed.map(r => (r.star || "").toUpperCase()));
+      novelRows = nParsed.map(r => ({
+        star: r.star, tic: r.tic,
+        period: parseFloat(r.period_d) || 0,
+        depth: parseFloat(r.depth) || 0,
+        power: parseFloat(r.power) || 0,
+        r_earth: parseFloat(r.r_earth) || 0,
+        teq: parseFloat(r.teq_k) || 0,
+        oddEven: parseFloat(r.oddeven_sig) || 0,
+        secSnr: parseFloat(r.sec_snr) || 0,
+        priority: r.priority || ((parseFloat(r.power) || 0) >= 100 ? "HIGH" : "LOW")
+      }));
+      loadedNovel = true;
+    }
+  } catch (_) {}
+
+  try {
+    const rRes = await fetch(RESULTS_URL + "?t=" + Date.now());
+    if (!rRes.ok) throw new Error("HTTP " + rRes.status);
+    const parsed = parseCSV(await rRes.text());
+    allRows = enrichRows(parsed.map(r => ({
+      star: r.star, tic: r.tic, pipeline: r.pipeline || "NONE",
+      period: parseFloat(r.period_d) || 0,
+      depth: parseFloat(r.depth) || 0,
+      power: parseFloat(r.power) || 0,
+      r_earth: parseFloat(r.r_earth) || 0,
+      teq: parseFloat(r.teq_k) || 0,
+      oddEven: parseFloat(r.oddeven_sig) || 0,
+      secSnr: parseFloat(r.sec_snr) || 0,
+      status: r.status || "NO_DATA",
+      ra: r.ra ? parseFloat(r.ra) : null,
+      dec: r.dec ? parseFloat(r.dec) : null
+    })));
+    if (!loadedNovel) {
+      novelRows = allRows.filter(r => r.isNovel);
+    }
+    statusEl.textContent = `Live synced from GitHub (${allRows.length} stars · ${loadedNovel ? "potential_discoveries.csv active" : "fallback watchlist"}).`;
+  } catch (err) {
+    statusEl.textContent = `Showing embedded snapshot (live fetch unavailable here).`;
+  }
+
+  updateKPIs();
+  renderNovelTable();
+  renderAllTable();
+  const firstCandidate = allRows.find(r => r.isPass) || allRows[0];
+  if (firstCandidate) selectTarget(firstCandidate);
+}
+
+function switchTab(id) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === id));
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === id));
+  if (id === "mapTab") setTimeout(drawSky, 20);
+}
+
+document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+document.querySelectorAll("[data-filter]").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll("[data-filter]").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    mapFilter = b.dataset.filter;
+    drawSky();
+  });
+});
+document.querySelectorAll("[data-allfilter]").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll("[data-allfilter]").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    allFilter = b.dataset.allfilter;
+    renderAllTable();
+  });
+});
+
+document.getElementById("novelSearch").addEventListener("input", renderNovelTable);
+document.getElementById("allSearch").addEventListener("input", renderAllTable);
+document.getElementById("togglePlay").addEventListener("click", (e) => {
+  playing = !playing;
+  e.target.textContent = playing ? "Pause" : "Play";
+});
+document.getElementById("speedRange").addEventListener("input", (e) => { speed = parseFloat(e.target.value); });
+document.getElementById("syncBtn").addEventListener("click", syncAll);
+window.addEventListener("resize", drawSky);
+
+// Initialize immediately with embedded snapshot, then attempt live GitHub sync
+allRows = enrichRows(allRows);
+rebuildNovelFromAll();
+updateKPIs();
+renderNovelTable();
+renderAllTable();
+selectTarget(allRows.find(r => r.isPass) || allRows[0]);
+drawOrbit();
+syncAll();
+</script>
+</body>
+</html>
