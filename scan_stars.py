@@ -1,9 +1,10 @@
 import csv
 import os
+import random
 import time
 import numpy as np
 import matplotlib
-matplotlib.use("Agg")  # headless mode for cloud servers
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import lightkurve as lk
 from astropy import constants as const, units as u
@@ -11,34 +12,61 @@ from astropy import constants as const, units as u
 TARGETS_FILE = "targets.txt"
 CSV_FILE = "exoplanet_results.csv"
 PLOTS_DIR = "candidate_plots"
-BATCH_SIZE = 5  # stars to process per scheduled run
+
+MAX_MINUTES = 330  # 5.5 hours safe limit per 6-hour block (18 hrs/day across 3 blocks)
+deadline = time.time() + (MAX_MINUTES * 60)
 
 os.makedirs(PLOTS_DIR, exist_ok=True)
 
-# Load already-scanned stars so nothing is repeated
+HEADERS = [
+    "Star", "TIC", "Pipeline", "Period_d", "Depth", "Power",
+    "R_earth", "Teq_K", "OddEven_sig", "Sec_SNR", "Status", "RA", "Dec"
+]
+
+# Load already-scanned stars (and preserve existing CSV rows)
 done = set()
 if os.path.exists(CSV_FILE):
     with open(CSV_FILE, "r", newline="") as f:
-        for row in csv.DictReader(f):
-            if row.get("Status") not in ("ERROR", ""):
-                done.add(row["Star"])
+        reader = csv.DictReader(f)
+        for row in reader:
+            if row.get("Star") and row.get("Status") not in ("ERROR", ""):
+                done.add(row["Star"].strip())
 else:
     with open(CSV_FILE, "w", newline="") as f:
-        csv.writer(f).writerow([
-            "Star", "TIC", "Pipeline", "Period_d", "Depth",
-            "Power", "R_earth", "Teq_K", "OddEven_sig", "Sec_SNR", "Status"
-        ])
+        csv.writer(f).writerow(HEADERS)
 
-with open(TARGETS_FILE, "r") as f:
-    all_stars = [line.strip() for line in f if line.strip() and not line.startswith("#")]
+# Load targets from targets.txt
+queue = []
+if os.path.exists(TARGETS_FILE):
+    with open(TARGETS_FILE, "r") as f:
+        queue = [line.strip() for line in f if line.strip() and not line.startswith("#") and line.strip() not in done]
 
-todo = [s for s in all_stars if s not in done][:BATCH_SIZE]
-if not todo:
-    print("All stars in targets.txt have already been scanned!")
-    raise SystemExit(0)
+def next_star():
+    while queue:
+        s = queue.pop(0)
+        if s not in done:
+            return s
+    # Extra safety: if all 350 finish early, keep pulling fresh random stars until 5.5 hrs end
+    while True:
+        roll = random.random()
+        if roll < 0.45:
+            s = f"HD {random.randint(1, 225300)}"
+        elif roll < 0.85:
+            s = f"HIP {random.randint(1, 118322)}"
+        else:
+            s = f"TIC {random.randint(1, 470000000)}"
+        if s not in done:
+            return s
 
-for star in todo:
-    print(f"Scanning {star}...")
+scanned = 0
+print(f"Starting 5.5-hour block (MAX_MINUTES={MAX_MINUTES})...")
+
+while time.time() < deadline:
+    star = next_star()
+    done.add(star)
+    scanned += 1
+    print(f"[#{scanned}] Scanning {star}...")
+
     try:
         search = lk.search_lightcurve(star, author="SPOC", exptime=120)
         pipeline = "SPOC"
@@ -46,7 +74,7 @@ for star in todo:
             search = lk.search_lightcurve(star, author="QLP")
             pipeline = "QLP"
         if len(search) == 0:
-            row = [star, "", "NONE", "", "", "", "", "", "", "", "NO_DATA"]
+            row = [star, "", "NONE", "", "", "", "", "", "", "", "NO_DATA", "", ""]
         else:
             lc = search[0:1].download_all().stitch().remove_nans()
             flat = lc.flatten(window_length=401).remove_outliers(sigma_upper=4, sigma_lower=np.inf)
@@ -54,6 +82,8 @@ for star in todo:
             tic_id = str(lc.meta.get("TICID", "unknown"))
             r_sun = float(lc.meta.get("RADIUS") or 1.0)
             t_star = float(lc.meta.get("TEFF") or 5778)
+            ra_deg = lc.meta.get("RA_OBJ", "")
+            dec_deg = lc.meta.get("DEC_OBJ", "")
 
             grid = np.linspace(0.5, 12.0, 5000)
             bls = flat.to_periodogram(method="bls", period=grid, frequency_factor=500)
@@ -94,7 +124,7 @@ for star in todo:
             row = [
                 star, tic_id, pipeline, f"{period:.4f}", f"{depth:.5f}",
                 f"{power:.2f}", f"{r_earth:.2f}", f"{t_eq:.0f}",
-                f"{odd_even_sigma:.2f}", f"{sec_snr:.2f}", status
+                f"{odd_even_sigma:.2f}", f"{sec_snr:.2f}", status, ra_deg, dec_deg
             ]
 
             if status == "PASS (CANDIDATE)":
@@ -108,10 +138,13 @@ for star in todo:
                 plt.tight_layout()
                 plt.savefig(f"{PLOTS_DIR}/{star.replace(' ', '_')}.png", dpi=150, bbox_inches="tight")
                 plt.close(fig)
+            print(f"   -> {status} | P={period:.4f}d | R={r_earth:.2f} R_earth")
     except Exception as e:
-        print(f"  ERROR on {star}: {e}")
-        row = [star, "", "", "", "", "", "", "", "", "", "ERROR"]
+        print(f"   -> ERROR: {e}")
+        row = [star, "", "", "", "", "", "", "", "", "", "ERROR", "", ""]
 
     with open(CSV_FILE, "a", newline="") as f:
         csv.writer(f).writerow(row)
-    time.sleep(3)
+    time.sleep(2)
+
+print(f"Block complete! Scanned {scanned} stars.")
