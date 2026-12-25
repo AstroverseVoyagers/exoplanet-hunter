@@ -30,9 +30,17 @@ jobs:
       - name: Run exoplanet scanner (5.5-hour block)
         run: python scan_stars.py
 
+      - name: Check NASA Archive for unlisted discoveries
+        run: python check_novel_discoveries.py
+
       - name: Save results back to repo
         run: |
           git config user.name "exoplanet-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add targets.txt exoplanet_results.csv potential_discoveries.csv candidate_plots/
+          git diff --staged --quiet || git commit -m "Update exoplanet scan results"
+          git push
+
           git config user.email "bot@users.noreply.github.com"
           git add targets.txt exoplanet_results.csv candidate_plots/
           git diff --staged --quiet || git commit -m "Update exoplanet scan results"
