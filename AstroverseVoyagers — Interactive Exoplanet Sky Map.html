@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AstroverseVoyagers — Interactive Exoplanet Sky Map</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0e1626;
+    --panel-2: #121c30;
+    --border: rgba(148, 163, 184, 0.16);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --pass: #34d399;
+    --fail: #f87171;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 20% 10%, #101d36 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  .app { max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 14px 18px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 14px;
+  }
+  .title h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.2px; }
+  .title p { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  button, .pill {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    padding: 7px 12px; border-radius: 999px; font-size: 0.8rem; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  button:hover, .pill:hover { border-color: var(--accent); color: #fff; }
+  .pill.active { background: rgba(56, 189, 248, 0.18); border-color: var(--accent); color: #7dd3fc; }
+  .btn-sync { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; font-weight: 600; }
+  .btn-sync:hover { background: rgba(52, 211, 153, 0.24); }
+  .grid { display: grid; grid-template-columns: 1.65fr 1fr; gap: 14px; }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card-head h2 { font-size: 0.92rem; font-weight: 600; color: #f1f5f9; }
+  .sub { font-size: 0.76rem; color: var(--muted); }
+  canvas { width: 100%; display: block; border-radius: 10px; background: #050811; border: 1px solid var(--border); }
+  #skyCanvas { cursor: pointer; height: 420px; }
+  #orbitCanvas { height: 260px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.76rem; color: var(--muted); }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stat {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .stat .label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .stat .val { font-size: 0.95rem; font-weight: 600; margin-top: 2px; }
+  .badge {
+    display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 3px 8px;
+    border-radius: 999px;
+  }
+  .badge.pass { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.35); }
+  .badge.fail { background: rgba(248, 113, 113, 0.16); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.35); }
+  .actions-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.8rem; }
+  .actions-row a { color: #7dd3fc; text-decoration: none; font-weight: 600; }
+  .actions-row a:hover { text-decoration: underline; }
+  .slider-wrap { display: flex; align-items: center; gap: 8px; font-size: 0.76rem; color: var(--muted); }
+  .list-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+  .search-input {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; width: 200px;
+  }
+  .table-wrap { overflow-x: auto; margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.4px; }
+  tr.row-item { cursor: pointer; transition: background 0.12s; }
+  tr.row-item:hover { background: rgba(56, 189, 248, 0.08); }
+  tr.row-item.selected { background: rgba(56, 189, 248, 0.16); }
+  .sync-status { font-size: 0.75rem; color: var(--muted); }
+  .unmapped-note { font-size: 0.75rem; color: var(--warn); background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.28); padding: 7px 10px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="title">
+      <h1>AstroverseVoyagers — Interactive Exoplanet Sky Map</h1>
+      <p>Live celestial positions & animated transit orbits from your GitHub scanner</p>
+    </div>
+    <div class="controls">
+      <button class="pill active" data-filter="ALL">All</button>
+      <button class="pill" data-filter="PASS">Candidates Only</button>
+      <button class="pill" data-filter="FAIL">Flagged / Artifacts</button>
+      <button class="btn-sync" id="syncBtn">↻ Sync Live GitHub CSV</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <div class="card-head">
+        <h2>All-Sky Celestial Map (RA 0h–24h · Dec -90° to +90°)</h2>
+        <span class="sub" id="syncStatus">Showing embedded snapshot · click a star to inspect</span>
+      </div>
+      <canvas id="skyCanvas"></canvas>
+      <div class="legend">
+        <span><span class="dot" style="background:#34d399; box-shadow:0 0 8px #34d399;"></span>PASS (Candidate)</span>
+        <span><span class="dot" style="background:#f87171;"></span>FAIL (Artifact / EB)</span>
+        <span><span class="dot" style="background:#fbbf24;"></span>Pending RA/Dec coords (bottom strip)</span>
+        <span>Click any star to launch its live orbit simulation →</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 id="selectedTitle">Select a Star</h2>
+        <span id="selectedBadge" class="badge pass">—</span>
+      </div>
+      <canvas id="orbitCanvas"></canvas>
+      <div class="actions-row">
+        <div class="slider-wrap">
+          <button id="togglePlay">Pause</button>
+          <label for="speedRange">Speed</label>
+          <input id="speedRange" type="range" min="0.2" max="4" step="0.2" value="1.2" />
+        </div>
+        <a id="exofopLink" href="https://exofop.ipac.caltech.edu/tess/" target="_blank" rel="noopener">Open ExoFOP-TESS ↗</a>
+      </div>
+      <div class="stats" id="statsGrid"></div>
+      <div id="coordNote" class="unmapped-note" style="display:none;"></div>
+    </section>
+  </div>
+
+  <section class="list-card">
+    <div class="card-head">
+      <h2>Discovered & Flagged Targets</h2>
+      <input class="search-input" id="searchInput" type="text" placeholder="Search star or TIC ID..." />
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Star</th>
+            <th>TIC ID</th>
+            <th>Constellation</th>
+            <th>Period (d)</th>
+            <th>Depth</th>
+            <th>Power</th>
+            <th>Est. Size</th>
+            <th>Temp (K)</th>
+            <th>Odd/Even</th>
+            <th>Sec. SNR</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+const GITHUB_CSV_URL = "https://raw.githubusercontent.com/AstroverseVoyagers/exoplanet-hunter/main/exoplanet_results.csv";
+
+// Known verified coordinates (J2000 RA in degrees, Dec in degrees)
+const KNOWN_COORDS = {
+  "TIC 261136679": { ra: 84.29, dec: -80.47, constellation: "Mensa", dist: "59.7 ly", alias: "Pi Mensae" },
+  "PI MENSAE":     { ra: 84.29, dec: -80.47, constellation: "Mensa", dist: "59.7 ly" },
+  "HD 63433":      { ra: 117.48, dec: 27.36, constellation: "Gemini", dist: "73 ly" },
+  "AU MIC":        { ra: 311.29, dec: -31.34, constellation: "Microscopium", dist: "31.7 ly" },
+  "HD 209458":     { ra: 330.79, dec: 18.88, constellation: "Pegasus", dist: "159 ly" },
+  "HD 189733":     { ra: 300.18, dec: 22.71, constellation: "Vulpecula", dist: "64.5 ly" }
+};
+
+// Snapshot from AstroverseVoyagers/exoplanet-hunter/exoplanet_results.csv (Dec 25, 2026)
+let targets = [
+  { star: "HD 63433", tic: "130181866", pipeline: "SPOC", period: 7.1023, depth: 0.00029, power: 514.37, r_earth: 1.69, teq: 887, oddEven: 1.89, secSnr: -0.73, status: "PASS (CANDIDATE)" },
+  { star: "AU Mic", tic: "441420236", pipeline: "SPOC", period: 8.7886, depth: 0.00168, power: 4572.67, r_earth: 3.13, teq: 738, oddEven: 0.00, secSnr: 0.31, status: "PASS (CANDIDATE)" },
+  { star: "HD 209458", tic: "420814525", pipeline: "SPOC", period: 3.5251, depth: 0.01490, power: 1190093.22, r_earth: 15.81, teq: 1366, oddEven: 0.66, secSnr: 1.41, status: "PASS (CANDIDATE)" },
+  { star: "HD 189733", tic: "256364928", pipeline: "SPOC", period: 2.2184, depth: 0.02365, power: 2563836.26, r_earth: 13.04, teq: 1070, oddEven: 0.00, secSnr: 0.90, status: "PASS (CANDIDATE)" },
+  { star: "HIP 75734", tic: "383523717", pipeline: "SPOC", period: 10.0814, depth: 0.00040, power: 38.91, r_earth: 3.61, teq: 1089, oddEven: 1.35, secSnr: -0.25, status: "PASS (CANDIDATE)" },
+  { star: "HIP 16709", tic: "90694666", pipeline: "SPOC", period: 8.0892, depth: 0.00065, power: 24.31, r_earth: 2.31, teq: 682, oddEven: 0.00, secSnr: -0.53, status: "PASS (CANDIDATE)" },
+  { star: "TIC 261136679", tic: "261136679", pipeline: "SPOC", period: 6.2696, depth: 0.00019, power: 777.52, r_earth: 1.71, teq: 1098, oddEven: 3.54, secSnr: -1.46, status: "FAIL (ODD_EVEN_FAIL)" }
+];
+
+function enrich(list) {
+  return list.map(t => {
+    const key = t.star.trim().toUpperCase();
+    const known = KNOWN_COORDS[key] || {};
+    const ra = t.ra ?? known.ra ?? null;
+    const dec = t.dec ?? known.dec ?? null;
+    return {
+      ...t,
+      ra, dec,
+      constellation: known.constellation || (ra !== null ? "Mapped" : "Coords pending"),
+      dist: known.dist || "—",
+      alias: known.alias || "",
+      isPass: t.status.toUpperCase().includes("PASS")
+    };
+  });
+}
+
+targets = enrich(targets);
+let currentFilter = "ALL";
+let searchQuery = "";
+let selected = targets[0];
+let playing = true;
+let speed = 1.2;
+let angle = 0;
+
+// Decorative deterministic background starfield
+const bgStars = Array.from({ length: 190 }, (_, i) => {
+  const s = Math.sin(i * 12.9898) * 43758.5453;
+  const r = s - Math.floor(s);
+  const s2 = Math.sin(i * 78.233) * 19341.123;
+  const r2 = s2 - Math.floor(s2);
+  return { ra: r * 360, dec: (r2 - 0.5) * 170, size: 0.7 + (i % 3) * 0.45, alpha: 0.2 + (i % 5) * 0.1 };
+});
+
+function filteredTargets() {
+  return targets.filter(t => {
+    if (currentFilter === "PASS" && !t.isPass) return false;
+    if (currentFilter === "FAIL" && t.isPass) return false;
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      if (!t.star.toLowerCase().includes(q) && !String(t.tic).toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+// Mollweide-like elliptical sky projection
+function projectSky(raDeg, decDeg, w, h) {
+  const padX = 28, padY = 26, unmappedStrip = 54;
+  const cx = w / 2;
+  const cy = (h - unmappedStrip) / 2 + 8;
+  const rx = (w - padX * 2) / 2;
+  const ry = (h - unmappedStrip - padY * 2) / 2;
+  // RA runs right-to-left (astronomical convention)
+  const lon = ((180 - raDeg) / 180);
+  const latRad = (decDeg * Math.PI) / 180;
+  const yNorm = Math.sin(latRad);
+  const xScale = Math.sqrt(Math.max(0.05, 1 - yNorm * yNorm * 0.85));
+  return { x: cx + lon * rx * xScale, y: cy - yNorm * ry };
+}
+
+const skyCanvas = document.getElementById("skyCanvas");
+const skyCtx = skyCanvas.getContext("2d");
+let hitPoints = [];
+
+function resizeCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.max(300, Math.round(rect.width * dpr));
+  canvas.height = Math.max(200, Math.round(rect.height * dpr));
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w: rect.width, h: rect.height };
+}
+
+function drawSky() {
+  const { w, h } = resizeCanvas(skyCanvas);
+  const unmappedY = h - 30;
+  skyCtx.clearRect(0, 0, w, h);
+
+  // Outer celestial ellipse
+  const cx = w / 2, cy = (h - 54) / 2 + 8;
+  const rx = (w - 56) / 2, ry = (h - 54 - 52) / 2;
+  skyCtx.save();
+  skyCtx.beginPath();
+  skyCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  const grad = skyCtx.createRadialGradient(cx, cy, 10, cx, cy, rx);
+  grad.addColorStop(0, "#0b152a");
+  grad.addColorStop(1, "#050914");
+  skyCtx.fillStyle = grad;
+  skyCtx.fill();
+  skyCtx.strokeStyle = "rgba(148,163,184,0.3)";
+  skyCtx.lineWidth = 1;
+  skyCtx.stroke();
+
+  // Clip grid & stars inside ellipse
+  skyCtx.clip();
+
+  // RA/Dec gridlines
+  skyCtx.strokeStyle = "rgba(148,163,184,0.12)";
+  skyCtx.lineWidth = 0.8;
+  for (let d = -60; d <= 60; d += 30) {
+    skyCtx.beginPath();
+    for (let r = 0; r <= 360; r += 5) {
+      const p = projectSky(r, d, w, h);
+      r === 0 ? skyCtx.moveTo(p.x, p.y) : skyCtx.lineTo(p.x, p.y);
+    }
+    skyCtx.stroke();
+  }
+  for (let r = 0; r <= 360; r += 45) {
+    skyCtx.beginPath();
+    for (let d = -85; d <= 85; d += 5) {
+      const p = projectSky(r, d, w, h);
+      d === -85 ? skyCtx.moveTo(p.x, p.y) : skyCtx.lineTo(p.x, p.y);
+    }
+    skyCtx.stroke();
+  }
+
+  // Background stars
+  bgStars.forEach(s => {
+    const p = projectSky(s.ra, s.dec, w, h);
+    skyCtx.fillStyle = `rgba(226,232,240,${s.alpha})`;
+    skyCtx.beginPath();
+    skyCtx.arc(p.x, p.y, s.size, 0, Math.PI * 2);
+    skyCtx.fill();
+  });
+  skyCtx.restore();
+
+  // Axis labels
+  skyCtx.fillStyle = "#64748b";
+  skyCtx.font = "11px sans-serif";
+  skyCtx.textAlign = "center";
+  skyCtx.fillText("Celestial Equator (0°)", cx, cy + 12);
+  skyCtx.fillText("+90° N", cx, cy - ry + 12);
+  skyCtx.fillText("-90° S", cx, cy + ry - 6);
+  skyCtx.textAlign = "left";
+  skyCtx.fillText("24h", cx - rx + 6, cy - 6);
+  skyCtx.textAlign = "right";
+  skyCtx.fillText("0h", cx + rx - 6, cy - 6);
+
+  // Unmapped strip divider
+  skyCtx.strokeStyle = "rgba(148,163,184,0.16)";
+  skyCtx.beginPath();
+  skyCtx.moveTo(16, h - 50);
+  skyCtx.lineTo(w - 16, h - 50);
+  skyCtx.stroke();
+  skyCtx.fillStyle = "#94a3b8";
+  skyCtx.textAlign = "left";
+  skyCtx.font = "10.5px sans-serif";
+  skyCtx.fillText("Pending RA/Dec coordinates (add RA/DEC columns in scan_stars.py to auto-place on sky):", 18, h - 36);
+
+  // Plot filtered stars
+  hitPoints = [];
+  const list = filteredTargets();
+  const unmapped = list.filter(t => t.ra === null || t.dec === null);
+  const mapped = list.filter(t => t.ra !== null && t.dec !== null);
+
+  mapped.forEach(t => {
+    const p = projectSky(t.ra, t.dec, w, h);
+    const isSel = selected && selected.tic === t.tic;
+    const color = t.isPass ? "#34d399" : "#f87171";
+
+    if (isSel) {
+      skyCtx.beginPath();
+      skyCtx.arc(p.x, p.y, 13, 0, Math.PI * 2);
+      skyCtx.strokeStyle = "#38bdf8";
+      skyCtx.lineWidth = 2;
+      skyCtx.stroke();
+    }
+    skyCtx.beginPath();
+    skyCtx.arc(p.x, p.y, isSel ? 6.5 : 5, 0, Math.PI * 2);
+    skyCtx.fillStyle = color;
+    skyCtx.shadowColor = color;
+    skyCtx.shadowBlur = isSel ? 14 : 8;
+    skyCtx.fill();
+    skyCtx.shadowBlur = 0;
+
+    skyCtx.fillStyle = isSel ? "#fff" : "#cbd5e1";
+    skyCtx.font = isSel ? "bold 11.5px sans-serif" : "10.5px sans-serif";
+    skyCtx.textAlign = "left";
+    skyCtx.fillText(t.alias || t.star, p.x + 10, p.y + 4);
+    hitPoints.push({ x: p.x, y: p.y, t });
+  });
+
+  unmapped.forEach((t, idx) => {
+    const x = 32 + idx * 125;
+    const y = h - 16;
+    const isSel = selected && selected.tic === t.tic;
+    const color = t.isPass ? "#fbbf24" : "#f87171";
+    if (isSel) {
+      skyCtx.beginPath();
+      skyCtx.arc(x, y, 10, 0, Math.PI * 2);
+      skyCtx.strokeStyle = "#38bdf8";
+      skyCtx.lineWidth = 1.8;
+      skyCtx.stroke();
+    }
+    skyCtx.beginPath();
+    skyCtx.arc(x, y, 4.5, 0, Math.PI * 2);
+    skyCtx.fillStyle = color;
+    skyCtx.fill();
+    skyCtx.fillStyle = isSel ? "#fff" : "#fde68a";
+    skyCtx.font = isSel ? "bold 11px sans-serif" : "10.5px sans-serif";
+    skyCtx.textAlign = "left";
+    skyCtx.fillText(t.star, x + 9, y + 3.5);
+    hitPoints.push({ x, y, t });
+  });
+}
+
+skyCanvas.addEventListener("click", (e) => {
+  const rect = skyCanvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  let best = null, minD = 22;
+  hitPoints.forEach(hp => {
+    const d = Math.hypot(hp.x - mx, hp.y - my);
+    if (d < minD) { minD = d; best = hp.t; }
+  });
+  if (best) selectTarget(best);
+});
+
+function selectTarget(t) {
+  selected = t;
+  document.getElementById("selectedTitle").textContent = t.alias ? `${t.alias} (${t.star})` : t.star;
+  const badge = document.getElementById("selectedBadge");
+  badge.textContent = t.status;
+  badge.className = "badge " + (t.isPass ? "pass" : "fail");
+  document.getElementById("exofopLink").href = `https://exofop.ipac.caltech.edu/tess/target.php?id=${t.tic}`;
+
+  const coordsText = t.ra !== null ? `RA ${t.ra.toFixed(2)}° · Dec ${t.dec.toFixed(2)}°` : "Pending (not in CSV yet)";
+  document.getElementById("statsGrid").innerHTML = `
+    <div class="stat"><div class="label">TIC ID / Pipeline</div><div class="val">${t.tic} (${t.pipeline})</div></div>
+    <div class="stat"><div class="label">Sky Coords</div><div class="val" style="font-size:0.82rem;">${coordsText}</div></div>
+    <div class="stat"><div class="label">Orbital Period</div><div class="val">${t.period.toFixed(4)} days</div></div>
+    <div class="stat"><div class="label">Est. Planet Size</div><div class="val">${t.r_earth.toFixed(2)} R⊕ (${(t.depth*100).toFixed(3)}%)</div></div>
+    <div class="stat"><div class="label">Eq. Temperature</div><div class="val">${Math.round(t.teq)} K</div></div>
+    <div class="stat"><div class="label">Vetting (Odd/Even · Sec)</div><div class="val" style="font-size:0.84rem;">${t.oddEven.toFixed(2)}σ · ${t.secSnr.toFixed(2)} SNR</div></div>
+  `;
+
+  const note = document.getElementById("coordNote");
+  if (t.ra === null) {
+    note.style.display = "block";
+    note.textContent = `This target was newly discovered by GitHub without RA/Dec columns in exoplanet_results.csv yet. Add RA_OBJ / DEC_OBJ to scan_stars.py and it will automatically move onto the main sky ellipse.`;
+  } else {
+    note.style.display = "none";
+  }
+
+  renderTable();
+  drawSky();
+}
+
+const orbitCanvas = document.getElementById("orbitCanvas");
+const orbitCtx = orbitCanvas.getContext("2d");
+
+function drawOrbit() {
+  const { w, h } = resizeCanvas(orbitCanvas);
+  orbitCtx.clearRect(0, 0, w, h);
+  if (!selected) return;
+
+  const cx = w / 2, cy = h / 2 - 4;
+  const rx = Math.min(w * 0.39, 175);
+  const ry = rx * 0.34; // Slight tilt so user sees the transit crossing!
+
+  // Star color based on rough equilibrium temp
+  const teq = selected.teq || 900;
+  const starColor = teq > 1200 ? "#fde68a" : teq > 850 ? "#fed7aa" : "#fca5a5";
+  const starR = 26;
+
+  // Orbit path (back half)
+  orbitCtx.strokeStyle = "rgba(148,163,184,0.32)";
+  orbitCtx.lineWidth = 1.4;
+  orbitCtx.beginPath();
+  orbitCtx.ellipse(cx, cy, rx, ry, 0, Math.PI, Math.PI * 2);
+  orbitCtx.stroke();
+
+  const px = cx + Math.cos(angle) * rx;
+  const py = cy + Math.sin(angle) * ry;
+  const isFront = Math.sin(angle) > 0;
+  const isTransiting = isFront && Math.abs(px - cx) < starR + 3;
+
+  const planetR = Math.max(4, Math.min(13, 3.2 + Math.sqrt(selected.r_earth) * 1.9));
+  const planetColor = selected.r_earth > 8 ? "#60a5fa" : selected.r_earth > 2.5 ? "#38bdf8" : "#34d399";
+
+  const drawPlanet = () => {
+    orbitCtx.beginPath();
+    orbitCtx.arc(px, py, planetR, 0, Math.PI * 2);
+    orbitCtx.fillStyle = planetColor;
+    orbitCtx.shadowColor = planetColor;
+    orbitCtx.shadowBlur = isTransiting ? 14 : 6;
+    orbitCtx.fill();
+    orbitCtx.shadowBlur = 0;
+  };
+
+  if (!isFront) drawPlanet();
+
+  // Host star
+  const sGrad = orbitCtx.createRadialGradient(cx, cy, 3, cx, cy, starR * 1.9);
+  sGrad.addColorStop(0, "#ffffff");
+  sGrad.addColorStop(0.35, starColor);
+  sGrad.addColorStop(1, "rgba(253,230,138,0)");
+  orbitCtx.fillStyle = sGrad;
+  orbitCtx.beginPath();
+  orbitCtx.arc(cx, cy, starR * 1.9, 0, Math.PI * 2);
+  orbitCtx.fill();
+
+  orbitCtx.fillStyle = isTransiting ? "#fbbf24" : starColor;
+  orbitCtx.beginPath();
+  orbitCtx.arc(cx, cy, starR, 0, Math.PI * 2);
+  orbitCtx.fill();
+
+  // Orbit path (front half)
+  orbitCtx.strokeStyle = "rgba(148,163,184,0.48)";
+  orbitCtx.lineWidth = 1.4;
+  orbitCtx.beginPath();
+  orbitCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI);
+  orbitCtx.stroke();
+
+  if (isFront) drawPlanet();
+
+  // Live transit indicator badge
+  orbitCtx.font = "600 11px sans-serif";
+  orbitCtx.textAlign = "center";
+  if (isTransiting) {
+    orbitCtx.fillStyle = "#34d399";
+    orbitCtx.fillText(`● TRANSIT IN PROGRESS (−${(selected.depth*100).toFixed(3)}% starlight)`, cx, h - 14);
+  } else {
+    orbitCtx.fillStyle = "#94a3b8";
+    orbitCtx.fillText(`Orbital period: ${selected.period.toFixed(2)} days · Power: ${selected.power.toFixed(1)}`, cx, h - 14);
+  }
+
+  if (playing) {
+    const baseStep = 0.028 * (6 / Math.max(1.5, selected.period));
+    angle = (angle + baseStep * speed) % (Math.PI * 2);
+  }
+  requestAnimationFrame(drawOrbit);
+}
+
+function renderTable() {
+  const tbody = document.getElementById("tableBody");
+  const rows = filteredTargets();
+  tbody.innerHTML = rows.map(t => `
+    <tr class="row-item ${selected && selected.tic === t.tic ? "selected" : ""}" data-tic="${t.tic}">
+      <td><strong>${t.star}</strong>${t.alias ? ` <span style="color:#94a3b8;font-size:0.74rem;">(${t.alias})</span>` : ""}</td>
+      <td>${t.tic}</td>
+      <td>${t.constellation}</td>
+      <td>${t.period.toFixed(4)}</td>
+      <td>${(t.depth*100).toFixed(3)}%</td>
+      <td>${t.power.toFixed(1)}</td>
+      <td>${t.r_earth.toFixed(2)} R⊕</td>
+      <td>${Math.round(t.teq)}</td>
+      <td>${t.oddEven.toFixed(2)}σ</td>
+      <td>${t.secSnr.toFixed(2)}</td>
+      <td><span class="badge ${t.isPass ? "pass" : "fail"}">${t.isPass ? "PASS" : "FAIL"}</span></td>
+    </tr>
+  `).join("");
+
+  tbody.querySelectorAll("tr.row-item").forEach(tr => {
+    tr.addEventListener("click", () => {
+      const found = targets.find(x => String(x.tic) === tr.dataset.tic);
+      if (found) selectTarget(found);
+    });
+  });
+}
+
+// Live GitHub CSV parser
+async function syncGitHub() {
+  const statusEl = document.getElementById("syncStatus");
+  statusEl.textContent = "Syncing from GitHub...";
+  try {
+    const res = await fetch(GITHUB_CSV_URL + "?t=" + Date.now());
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.text();
+    const lines = text.trim().split(/\r?\n/);
+    const headers = lines[0].split(",").map(h => h.trim());
+    const idx = (name) => headers.findIndex(h => h.toLowerCase() === name.toLowerCase());
+
+    const parsed = [];
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(",");
+      const status = (cols[idx("Status")] || "").trim();
+      if (!status || status === "NO_DATA" || status === "ERROR") continue;
+      const raRaw = idx("RA") >= 0 ? parseFloat(cols[idx("RA")]) : NaN;
+      const decRaw = idx("Dec") >= 0 ? parseFloat(cols[idx("Dec")]) : NaN;
+      parsed.push({
+        star: (cols[idx("Star")] || "").trim(),
+        tic: (cols[idx("TIC")] || "").trim(),
+        pipeline: (cols[idx("Pipeline")] || "SPOC").trim(),
+        period: parseFloat(cols[idx("Period_d")]) || 0,
+        depth: parseFloat(cols[idx("Depth")]) || 0,
+        power: parseFloat(cols[idx("Power")]) || 0,
+        r_earth: parseFloat(cols[idx("R_earth")]) || 1,
+        teq: parseFloat(cols[idx("Teq_K")]) || 0,
+        oddEven: parseFloat(cols[idx("OddEven_sig")]) || 0,
+        secSnr: parseFloat(cols[idx("Sec_SNR")]) || 0,
+        ra: Number.isFinite(raRaw) ? raRaw : null,
+        dec: Number.isFinite(decRaw) ? decRaw : null,
+        status
+      });
+    }
+    if (parsed.length > 0) {
+      targets = enrich(parsed);
+      selectTarget(targets[0]);
+      statusEl.textContent = `Synced ${targets.length} active stars live from GitHub!`;
+    } else {
+      statusEl.textContent = "GitHub CSV loaded (no candidates yet).";
+    }
+  } catch (err) {
+    statusEl.textContent = `Using embedded snapshot (live fetch blocked here: ${err.message})`;
+  }
+}
+
+document.querySelectorAll(".pill").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".pill").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentFilter = btn.dataset.filter;
+    renderTable();
+    drawSky();
+  });
+});
+
+document.getElementById("searchInput").addEventListener("input", (e) => {
+  searchQuery = e.target.value;
+  renderTable();
+  drawSky();
+});
+
+document.getElementById("togglePlay").addEventListener("click", (e) => {
+  playing = !playing;
+  e.target.textContent = playing ? "Pause" : "Play";
+});
+
+document.getElementById("speedRange").addEventListener("input", (e) => {
+  speed = parseFloat(e.target.value);
+});
+
+document.getElementById("syncBtn").addEventListener("click", syncGitHub);
+window.addEventListener("resize", drawSky);
+
+selectTarget(targets[0]);
+drawOrbit();
+</script>
+</body>
+</html>
