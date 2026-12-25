@@ -4,7 +4,7 @@ import random
 
 TARGETS_FILE = "targets.txt"
 CSV_FILE = "exoplanet_results.csv"
-NEW_COUNT = 100  # Fresh stars generated every 6-hour cycle
+NEW_COUNT = 350  # Plenty of fresh stars per 5.5-hour block (never runs dry)
 
 done = set()
 if os.path.exists(CSV_FILE):
@@ -32,4 +32,5 @@ while len(new_stars) < NEW_COUNT:
 with open(TARGETS_FILE, "w") as f:
     f.write("\n".join(new_stars) + "\n")
 
-print(f"Reset {TARGETS_FILE} with {len(new_stars)} fresh stars (skipped {len(done)} already scanned).")
+print(f"Refreshed {TARGETS_FILE} with {len(new_stars)} new stars (skipped {len(done)} already scanned).")
+
