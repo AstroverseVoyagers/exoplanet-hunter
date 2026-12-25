@@ -2,7 +2,7 @@ name: Exoplanet Scanner
 
 on:
   schedule:
-    - cron: "30 6,12,18 * * *"   # 12:00 PM, 6:00 PM, 12:00 AM IST (Break: 6 AM - 12 PM IST)
+    - cron: "30 6,12,18 * * *" # 12:00 PM, 6:00 PM, 12:00 AM IST (break: 6 AM - 12 PM IST)
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,8 @@ permissions:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 350        # Cushion under GitHub's 6-hour hard limit
+    timeout-minutes: 350
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,23 +23,27 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install lightkurve numpy matplotlib astropy
+        run: pip install lightkurve numpy matplotlib astropy astroquery requests
 
-      - name: Refresh targets.txt with 350 new stars
+      - name: Refresh target list
         run: python refresh_targets.py
 
-      - name: Run exoplanet scanner (5.5-hour block)
+      - name: Scan stars with TESS
         run: python scan_stars.py
 
-      - name: Check NASA Archive for unlisted discoveries
+      - name: Check novel discoveries
         run: python check_novel_discoveries.py
 
-      - name: Save results back to repo
+      - name: Deep vet candidates (NASA & Gaia)
+        run: python deep_vet_candidates.py
+
+      - name: Commit and push results
         run: |
-          git config user.name "exoplanet-bot"
-          git config user.email "bot@users.noreply.github.com"
-          git add targets.txt exoplanet_results.csv potential_discoveries.csv candidate_plots/
-          git diff --staged --quiet || git commit -m "Update exoplanet scan results"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add targets.txt exoplanet_results.csv potential_discoveries.csv vetted_discoveries.csv candidate_plots/
+          git diff --cached --quiet || git commit -m "Update exoplanet scan & deep vetting results"
           git push
+
 
           
