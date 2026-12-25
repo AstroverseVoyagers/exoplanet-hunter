@@ -1,0 +1,117 @@
+import csv
+import os
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import lightkurve as lk
+from astropy.coordinates import SkyCoord
+import astropy.units as u
+from astroquery.mast import Observations, Catalogs
+from astroquery.gaia import Gaia
+
+INPUT_CSV = "potential_discoveries.csv"
+OUTPUT_CSV = "vetted_discoveries.csv"
+PLOT_DIR = "candidate_plots"
+os.makedirs(PLOT_DIR, exist_ok=True)
+
+HEADERS = [
+    "Star", "TIC", "Radius_Rsun", "Teff_K", "Distance_pc",
+    "TESS_TPF_Count", "Kepler_Count", "K2_Count",
+    "JWST_Count", "HST_Count", "Gaia_RUWE", "Binary_Flag",
+    "TPF_Plot", "ExoFOP_URL"
+]
+
+def vet_star(star):
+    row = {h: "" for h in HEADERS}
+    row["Star"] = star
+    ra, dec = None, None
+
+    try:
+        tic = Catalogs.query_object(star, catalog="TIC")
+        if len(tic) > 0:
+            t = tic[0]
+            tid = str(t["ID"])
+            row["TIC"] = tid
+            row["ExoFOP_URL"] = f"https://exofop.ipac.caltech.edu/tess/target.php?id={tid}"
+            ra, dec = float(t["ra"]), float(t["dec"])
+            row["Radius_Rsun"] = str(t["rad"]) if "rad" in tic.colnames else ""
+            row["Teff_K"] = str(t["Teff"]) if "Teff" in tic.colnames else ""
+            row["Distance_pc"] = str(t["d"]) if "d" in tic.colnames else ""
+    except Exception as e:
+        print(f"[{star}] TIC error: {e}")
+
+    try:
+        tpf_search = lk.search_targetpixelfile(star, mission="TESS")
+        row["TESS_TPF_Count"] = len(tpf_search)
+        if len(tpf_search) > 0:
+            tpf = tpf_search[0].download()
+            if tpf is not None:
+                mask = tpf.pipeline_mask
+                if mask is not None and mask.any():
+                    ax = tpf.plot(aperture_mask=mask, mask_color="red", show_colorbar=True)
+                else:
+                    ax = tpf.plot(show_colorbar=True)
+                ax.set_title(f"{star} — TESS Camera Pixels")
+                safe = star.replace(" ", "_")
+                path = os.path.join(PLOT_DIR, f"tpf_{safe}.png")
+                plt.savefig(path, dpi=120, bbox_inches="tight")
+                plt.close("all")
+                row["TPF_Plot"] = path
+    except Exception as e:
+        print(f"[{star}] TPF error: {e}")
+
+    for mission, key in (("Kepler", "Kepler_Count"), ("K2", "K2_Count")):
+        try:
+            row[key] = len(lk.search_lightcurve(star, mission=mission))
+        except Exception:
+            row[key] = ""
+
+    try:
+        obs = Observations.query_object(star, radius=0.01 * u.deg)
+        cols = [str(c).upper() for c in obs["obs_collection"]] if len(obs) > 0 else []
+        row["JWST_Count"] = cols.count("JWST")
+        row["HST_Count"] = cols.count("HST")
+    except Exception:
+        row["JWST_Count"], row["HST_Count"] = "", ""
+
+    try:
+        if ra is not None and dec is not None:
+            Gaia.MAIN_GAIA_TABLE = "gaiadr3.gaia_source"
+            Gaia.ROW_LIMIT = 1
+            coord = SkyCoord(ra=ra * u.deg, dec=dec * u.deg, frame="icrs")
+            g = Gaia.cone_search_async(coord, radius=5 * u.arcsec).get_results()
+            cname = {c.lower(): c for c in g.colnames}
+            if len(g) > 0 and "ruwe" in cname:
+                ruwe = float(g[0][cname["ruwe"]])
+                row["Gaia_RUWE"] = f"{ruwe:.2f}"
+                row["Binary_Flag"] = "POSSIBLE_BINARY" if ruwe > 1.4 else "SINGLE_OK"
+    except Exception as e:
+        print(f"[{star}] Gaia error: {e}")
+
+    return row
+
+def main():
+    if not os.path.exists(INPUT_CSV):
+        print(f"No {INPUT_CSV} yet — skipping deep vetting.")
+        return
+    with open(INPUT_CSV, newline="", encoding="utf-8") as f:
+        candidates = list(csv.DictReader(f))
+    if not candidates:
+        print("No candidates to vet.")
+        return
+
+    results = []
+    for c in candidates:
+        star = c.get("Star", "").strip()
+        if star:
+            print(f"Vetting {star}...")
+            results.append(vet_star(star))
+
+    with open(OUTPUT_CSV, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=HEADERS)
+        w.writeheader()
+        w.writerows(results)
+    print(f"Saved {len(results)} vetted candidate(s) to {OUTPUT_CSV}.")
+
+if __name__ == "__main__":
+    main()
