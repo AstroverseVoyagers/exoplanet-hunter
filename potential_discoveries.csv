@@ -1,0 +1,14 @@
+Star,TIC,Period_d,Depth,Power,R_earth,Teq_K,OddEven_sig,Sec_SNR,Priority,ExoFOP_Link
+HIP 75734,383523717,10.0814,0.00040,38.91,3.61,1089,1.35,-0.25,LOW (weak power — likely noise),https://exofop.ipac.caltech.edu/tess/target.php?id=383523717
+HIP 16709,90694666,8.0892,0.00065,24.31,2.31,682,0.00,-0.53,LOW (weak power — likely noise),https://exofop.ipac.caltech.edu/tess/target.php?id=90694666
+HD 225299,327857282,9.9135,0.00016,15.32,1.36,838,0.19,1.11,LOW (weak power — likely noise),https://exofop.ipac.caltech.edu/tess/target.php?id=327857282
+HD 76132,188477735,0.7300,0.00008,52.68,2.81,3929,0.20,-5.41,LOW (weak power — likely noise),https://exofop.ipac.caltech.edu/tess/target.php?id=188477735
+HD 88270,27108472,10.6496,0.00014,45.78,2.10,1243,0.09,-1.47,LOW (weak power — likely noise),https://exofop.ipac.caltech.edu/tess/target.php?id=27108472
+HIP 78530,9676357,10.3759,0.00041,59.44,4.67,1834,0.00,0.51,LOW (weak power — likely noise),https://exofop.ipac.caltech.edu/tess/target.php?id=9676357
+HIP 59911,135075033,0.5000,0.00002,18.34,1.02,4850,0.92,-3.62,LOW (weak power — likely noise),https://exofop.ipac.caltech.edu/tess/target.php?id=135075033
+HD 80149,290541347,11.8367,0.00019,26.46,3.12,1261,0.00,2.02,LOW (weak power — likely noise),https://exofop.ipac.caltech.edu/tess/target.php?id=290541347
+HD 44472,468926838,8.1605,0.00008,19.13,4.97,2995,0.04,-1.90,LOW (weak power — likely noise),https://exofop.ipac.caltech.edu/tess/target.php?id=468926838
+HD 29526,354342102,6.0395,0.00012,71.57,3.06,2745,0.65,0.32,LOW (weak power — likely noise),https://exofop.ipac.caltech.edu/tess/target.php?id=354342102
+HD 222326,176860064,6.3777,0.00143,5466.30,4.13,982,1.78,-1.40,HIGH (check plot + 3 sectors),https://exofop.ipac.caltech.edu/tess/target.php?id=176860064
+HIP 51540,297961028,2.9960,0.00146,8.80,12.37,2658,0.58,-0.34,LOW (weak power — likely noise),https://exofop.ipac.caltech.edu/tess/target.php?id=297961028
+HIP 64315,180569438,3.9875,0.00096,183.27,32.00,3062,0.03,0.01,HIGH (check plot + 3 sectors),https://exofop.ipac.caltech.edu/tess/target.php?id=180569438
