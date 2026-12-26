@@ -13,7 +13,7 @@ TARGETS_FILE = "targets.txt"
 CSV_FILE = "exoplanet_results.csv"
 PLOTS_DIR = "candidate_plots"
 
-MAX_MINUTES = 330  # 5.5 hours safe limit per 6-hour block (18 hrs/day across 3 blocks)
+MAX_MINUTES = 240  # 5.5 hours safe limit per 6-hour block (18 hrs/day across 3 blocks)
 deadline = time.time() + (MAX_MINUTES * 60)
 
 os.makedirs(PLOTS_DIR, exist_ok=True)
