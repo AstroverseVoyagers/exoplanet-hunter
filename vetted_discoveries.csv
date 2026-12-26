@@ -1,0 +1,6 @@
+Star,TIC,Radius_Rsun,Teff_K,Distance_pc,TESS_TPF_Count,Kepler_Count,K2_Count,JWST_Count,HST_Count,Gaia_RUWE,Binary_Flag,TPF_Plot,ExoFOP_URL
+HIP 75734,383523717,1.64212,5820.34,97.0708,,0,,0,0,0.93,SINGLE_OK,,https://exofop.ipac.caltech.edu/tess/target.php?id=383523717
+HIP 16709,90694666,0.829165,4771.0,nan,3,0,,0,0,6.94,POSSIBLE_BINARY,candidate_plots/tpf_HIP_16709.png,https://exofop.ipac.caltech.edu/tess/target.php?id=90694666
+HD 225299,327857282,0.992824,5726.97,44.1806,,,,,,1.08,SINGLE_OK,,https://exofop.ipac.caltech.edu/tess/target.php?id=327857282
+HD 76132,188477735,2.90588,6583.0,208.665,5,,0,0,0,1.11,SINGLE_OK,candidate_plots/tpf_HD_76132.png,https://exofop.ipac.caltech.edu/tess/target.php?id=188477735
+HD 88270,27108472,1.60913,6836.22,53.4693,,0,0,0,0,1.13,SINGLE_OK,,https://exofop.ipac.caltech.edu/tess/target.php?id=27108472
