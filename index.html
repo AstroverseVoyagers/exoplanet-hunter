@@ -88,7 +88,7 @@
   .card-head h2 { font-size: 0.94rem; font-weight: 600; color: #f1f5f9; }
   .sub { font-size: 0.76rem; color: var(--muted); }
   canvas { width: 100%; display: block; border-radius: 10px; background: #050811; border: 1px solid var(--border); }
-  #skyCanvas { cursor: pointer; height: 470px; }
+  #skyCanvas { cursor: pointer; height: 620px; }
   #orbitCanvas { height: 230px; }
   .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.75rem; color: var(--muted); }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
@@ -332,12 +332,18 @@ const VETTED_URL = BASE_RAW + "vetted_discoveries.csv";
 
 // Verified J2000 coordinates for known targets (used when CSV lacks RA/Dec)
 const KNOWN_COORDS = {
-  "TIC 261136679": { ra: 84.29, dec: -80.47, constellation: "Mensa", alias: "Pi Mensae" },
-  "PI MENSAE":     { ra: 84.29, dec: -80.47, constellation: "Mensa" },
-  "HD 63433":      { ra: 117.48, dec: 27.36, constellation: "Gemini" },
-  "AU MIC":        { ra: 311.29, dec: -31.34, constellation: "Microscopium" },
-  "HD 209458":     { ra: 330.79, dec: 18.88, constellation: "Pegasus" },
-  "HD 189733":     { ra: 300.18, dec: 22.71, constellation: "Vulpecula" }
+  "TIC 261136679": { ra: 84.29,    dec: -80.47,  constellation: "Mensa",           alias: "Pi Mensae" },
+  "PI MENSAE":     { ra: 84.29,    dec: -80.47,  constellation: "Mensa" },
+  "HD 63433":      { ra: 117.48,   dec: 27.36,   constellation: "Gemini",          alias: "TOI-1726" },
+  "AU MIC":        { ra: 311.29,   dec: -31.34,  constellation: "Microscopium",    alias: "TOI-2221" },
+  "HD 209458":     { ra: 330.79,   dec: 18.88,   constellation: "Pegasus",         alias: "Osiris host" },
+  "HD 189733":     { ra: 300.18,   dec: 22.71,   constellation: "Vulpecula",       alias: "TOI-4470" },
+  "HIP 75734":     { ra: 232.0839, dec: 26.5088, constellation: "Corona Borealis", alias: "TIC 383523717" },
+  "TIC 383523717": { ra: 232.0839, dec: 26.5088, constellation: "Corona Borealis", alias: "HIP 75734" },
+  "HIP 16709":     { ra: 53.7485,  dec: 34.6110, constellation: "Perseus",         alias: "TIC 90694666" },
+  "TIC 90694666":  { ra: 53.7485,  dec: 34.6110, constellation: "Perseus",         alias: "HIP 16709" },
+  "HD 83950":      { ra: 145.94,   dec: 55.95,   constellation: "Ursa Major",      alias: "W Ursae Majoris (contact binary)" },
+  "TIC 446127290": { ra: 145.94,   dec: 55.95,   constellation: "Ursa Major",      alias: "W Ursae Majoris" }
 };
 
 // Known confirmed hosts (fallback when potential_discoveries.csv hasn't run yet)
