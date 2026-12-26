@@ -1,5 +1,6 @@
 import csv
 import os
+import signal
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -12,6 +13,7 @@ from astroquery.gaia import Gaia
 INPUT_CSV = "potential_discoveries.csv"
 OUTPUT_CSV = "vetted_discoveries.csv"
 PLOT_DIR = "candidate_plots"
+PER_STAR_TIMEOUT_SEC = 90
 os.makedirs(PLOT_DIR, exist_ok=True)
 
 HEADERS = [
@@ -20,6 +22,12 @@ HEADERS = [
     "JWST_Count", "HST_Count", "Gaia_RUWE", "Binary_Flag",
     "TPF_Plot", "ExoFOP_URL"
 ]
+
+class StarTimeout(Exception):
+    pass
+
+def _handle_timeout(signum, frame):
+    raise StarTimeout("Per-star timeout exceeded")
 
 def vet_star(star):
     row = {h: "" for h in HEADERS}
@@ -100,18 +108,43 @@ def main():
         print("No candidates to vet.")
         return
 
-    results = []
-    for c in candidates:
-        star = c.get("Star", "").strip()
-        if star:
-            print(f"Vetting {star}...")
-            results.append(vet_star(star))
+    use_alarm = hasattr(signal, "SIGALRM")
+    if use_alarm:
+        signal.signal(signal.SIGALRM, _handle_timeout)
 
+    saved = 0
     with open(OUTPUT_CSV, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=HEADERS)
         w.writeheader()
-        w.writerows(results)
-    print(f"Saved {len(results)} vetted candidate(s) to {OUTPUT_CSV}.")
+        f.flush()
+        for c in candidates:
+            star = c.get("Star", "").strip()
+            if not star:
+                continue
+            print(f"Vetting {star}...", flush=True)
+            try:
+                if use_alarm:
+                    signal.alarm(PER_STAR_TIMEOUT_SEC)
+                row = vet_star(star)
+                if use_alarm:
+                    signal.alarm(0)
+            except StarTimeout:
+                if use_alarm:
+                    signal.alarm(0)
+                print(f"[{star}] skipped after {PER_STAR_TIMEOUT_SEC}s timeout", flush=True)
+                row = {h: "" for h in HEADERS}
+                row["Star"] = star
+                row["Binary_Flag"] = "TIMEOUT"
+            except Exception as e:
+                if use_alarm:
+                    signal.alarm(0)
+                print(f"[{star}] unexpected error: {e}", flush=True)
+                row = {h: "" for h in HEADERS}
+                row["Star"] = star
+            w.writerow(row)
+            f.flush()
+            saved += 1
+    print(f"Saved {saved} vetted candidate(s) to {OUTPUT_CSV}.")
 
 if __name__ == "__main__":
     main()
