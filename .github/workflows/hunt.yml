@@ -43,8 +43,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add targets.txt exoplanet_results.csv potential_discoveries.csv candidate_plots/
+          for f in targets.txt exoplanet_results.csv potential_discoveries.csv candidate_plots/; do [ -e "$f" ] && git add "$f"; done
           git diff --cached --quiet || git commit -m "Update exoplanet scan results"
+          git pull --rebase --autostash origin main || true
           git push
 
       - name: Deep vet candidates (NASA & Gaia)
@@ -57,6 +58,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add targets.txt exoplanet_results.csv potential_discoveries.csv vetted_discoveries.csv candidate_plots/
+          for f in targets.txt exoplanet_results.csv potential_discoveries.csv vetted_discoveries.csv candidate_plots/; do [ -e "$f" ] && git add "$f"; done
           git diff --cached --quiet || git commit -m "Update deep vetted discovery results"
+          git pull --rebase --autostash origin main || true
           git push
