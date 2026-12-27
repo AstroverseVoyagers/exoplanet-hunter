@@ -183,7 +183,8 @@
         <div class="card-head">
           <h2>All-Sky Celestial Map (Every Candidate Visible)</h2>
           <div class="controls">
-            <button class="pill active" data-filter="PASS">All PASS</button>
+            <button class="pill active" data-filter="QUALITY">✨ Filtered Top Map</button>
+            <button class="pill" data-filter="PASS">All PASS</button>
             <button class="pill" data-filter="NOVEL">Unlisted / Low-Info</button>
             <button class="pill" data-filter="ALL">PASS + FAIL</button>
             <button class="pill" data-filter="GOLD">💎 Goldmine</button>
@@ -194,10 +195,10 @@
         </div>
         <canvas id="skyCanvas"></canvas>
         <div class="legend">
-          <span><span class="dot" style="background:#34d399; box-shadow:0 0 8px #34d399;"></span>PASS (Exact RA/Dec)</span>
-          <span><span class="dot" style="background:#a78bfa; box-shadow:0 0 8px #a78bfa;"></span>Unlisted / Low-Info Candidate</span>
-          <span><span class="dot" style="background:#f87171;"></span>FAIL (Artifact / EB)</span>
-          <span><span class="dot" style="background:#fbbf24; border:1px dashed #fff;"></span>Wrapped Grid Slot (pending RA/Dec)</span>
+          <span><span class="dot" style="background:#facc15; box-shadow:0 0 8px #facc15;"></span>Goldmine Lead (4/4 checks)</span>
+          <span><span class="dot" style="background:#38bdf8; box-shadow:0 0 8px #38bdf8;"></span>NASA &amp; Gaia Vetted (RUWE &lt; 1.4)</span>
+          <span><span class="dot" style="background:#34d399; box-shadow:0 0 8px #34d399;"></span>Already Discovered</span>
+          <span><span class="dot" style="background:#f87171;"></span>FAIL / Filtered (hidden in Top Map)</span>
         </div>
       </section>
 
@@ -409,7 +410,7 @@ let allRows = [
 
 let novelSet = new Set(["HIP 75734", "HIP 16709"]);
 let novelRows = [];
-let mapFilter = "PASS";
+let mapFilter = "QUALITY";
 let allFilter = "EVERY";
 let selected = null;
 let playing = true;
@@ -477,7 +478,8 @@ const bgStars = Array.from({ length: 200 }, (_, i) => {
 function mapTargets() {
   return allRows.filter(t => {
     if (!t.isPass && !t.isFail) return false;
-    if (mapFilter === "PASS") return t.isPass;
+    if (mapFilter === "QUALITY") return t.isGold || t.isVettedOK || t.isKnownHost;
+    if (mapFilter === "PASS") return t.isGold || t.isKnownHost;
     if (mapFilter === "NOVEL") return t.isNovel;
     if (mapFilter === "FAIL") return t.isFail;
     if (mapFilter === "GOLD") return t.isGold;
@@ -591,7 +593,7 @@ function drawSky() {
   mapped.forEach(t => {
     const p = projectSky(t.ra, t.dec, w, h, unmappedArea);
     const isSel = selected && selected.star === t.star;
-    const color = t.isNovel ? "#a78bfa" : (t.isPass ? "#34d399" : "#f87171");
+    const color = t.isGold ? "#facc15" : t.isKnownHost ? "#34d399" : t.isVettedOK ? "#38bdf8" : (t.isFail || t.filteredStatus === "FAIL (FILTERED)") ? "#f87171" : "#a78bfa";
 
     if (isSel) {
       skyCtx.beginPath();
@@ -636,7 +638,7 @@ function drawSky() {
       const x = 24 + col * colW;
       const y = topY + 34 + row * 24;
       const isSel = selected && selected.star === t.star;
-      const color = t.isNovel ? "#a78bfa" : (t.isPass ? "#fbbf24" : "#f87171");
+      const color = t.isGold ? "#facc15" : t.isKnownHost ? "#34d399" : t.isVettedOK ? "#38bdf8" : (t.isFail || t.filteredStatus === "FAIL (FILTERED)") ? "#f87171" : "#a78bfa";
 
       skyCtx.save();
       skyCtx.setLineDash([2, 2]);
