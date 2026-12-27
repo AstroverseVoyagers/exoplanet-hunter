@@ -186,6 +186,9 @@
             <button class="pill active" data-filter="PASS">All PASS</button>
             <button class="pill" data-filter="NOVEL">Unlisted / Low-Info</button>
             <button class="pill" data-filter="ALL">PASS + FAIL</button>
+            <button class="pill" data-filter="GOLD">💎 Goldmine</button>
+            <button class="pill" data-filter="VETTED">🔭 Gaia Vetted</button>
+            <button class="pill" data-filter="KNOWN">🪐 Discovered</button>
             <button class="pill" data-filter="FAIL">FAIL Only</button>
           </div>
         </div>
@@ -372,11 +375,13 @@ const KNOWN_COORDS = {
   "HIP 16709":     { ra: 53.7485,  dec: 34.6110, constellation: "Perseus",         alias: "TIC 90694666" },
   "TIC 90694666":  { ra: 53.7485,  dec: 34.6110, constellation: "Perseus",         alias: "HIP 16709" },
   "HD 83950":      { ra: 145.94,   dec: 55.95,   constellation: "Ursa Major",      alias: "W Ursae Majoris (contact binary)" },
-  "TIC 446127290": { ra: 145.94,   dec: 55.95,   constellation: "Ursa Major",      alias: "W Ursae Majoris" }
+  "TIC 446127290": { ra: 145.94,   dec: 55.95,   constellation: "Ursa Major",      alias: "W Ursae Majoris" },
+  "HD 222326": { ra: 348.949, dec: -10.8497, constellation: "Aquarius", alias: "K2-138 (6-planet system)" },
+  "TIC 176860064": { ra: 348.949, dec: -10.8497, constellation: "Aquarius", alias: "K2-138" }
 };
 
 // Known confirmed hosts (fallback when potential_discoveries.csv hasn't run yet)
-const KNOWN_HOSTS = new Set(["HD 63433", "AU MIC", "HD 209458", "HD 189733", "TIC 261136679", "PI MENSAE"]);
+const KNOWN_HOSTS = new Set(["HD 63433", "AU MIC", "HD 209458", "HD 189733", "TIC 261136679", "PI MENSAE", "HD 222326", "TIC 176860064"]);
 
 // Embedded snapshot from AstroverseVoyagers/exoplanet-hunter (auto-replaced on live sync)
 let allRows = [
@@ -419,13 +424,18 @@ function enrichRows(list) {
     const dec = Number.isFinite(t.dec) ? t.dec : (known.dec ?? null);
     const isPass = (t.status || "").toUpperCase().includes("PASS");
     const isFail = (t.status || "").toUpperCase().includes("FAIL");
-    const isNovel = isPass && (novelSet.has(key) || (novelRows.length === 0 && !KNOWN_HOSTS.has(key)));
+    const isKnownHost = KNOWN_HOSTS.has(key) || KNOWN_HOSTS.has("TIC " + String(t.tic || "").trim());
+    const isVettedOK = Boolean(window._vettedMap && window._vettedMap.get(key) && parseFloat(window._vettedMap.get(key).Gaia_RUWE) < 1.4);
+    const isGold = isPass && !isKnownHost && t.power >= 100 && t.r_earth >= 0.8 && t.r_earth <= 15 && Math.abs(t.oddEven) < 3.0 && Math.abs(t.secSnr) < 4.0 && !(window._vettedMap && window._vettedMap.get(key) && parseFloat(window._vettedMap.get(key).Gaia_RUWE) >= 1.4);
+    const filteredStatus = (isPass && !isKnownHost && !isGold) ? "FAIL (FILTERED)" : t.status;
+    if (isPass && !isKnownHost && !isGold) t.filteredStatus = "FAIL (FILTERED)";
+    const isNovel = isPass && (novelSet.has(key) || (novelRows.length === 0 && !isKnownHost));
     return {
       ...t,
       ra, dec,
       constellation: known.constellation || (ra !== null ? "Sky Mapped" : "Pending Coords"),
       alias: known.alias || "",
-      isPass, isFail, isNovel,
+      isPass, isFail, isNovel, isGold, isVettedOK, isKnownHost, filteredStatus,
       priority: isNovel ? (t.power >= 100 ? "HIGH" : "LOW (weak power)") : "KNOWN / CHECKED"
     };
   });
@@ -470,6 +480,9 @@ function mapTargets() {
     if (mapFilter === "PASS") return t.isPass;
     if (mapFilter === "NOVEL") return t.isNovel;
     if (mapFilter === "FAIL") return t.isFail;
+    if (mapFilter === "GOLD") return t.isGold;
+    if (mapFilter === "VETTED") return t.isVettedOK;
+    if (mapFilter === "KNOWN") return t.isKnownHost;
     return true;
   });
 }
@@ -911,6 +924,8 @@ function parseCSV(text) {
 }
 
 function renderVettedTable(rows) {
+  window._vettedMap = new Map(rows.map(r => [(r.Star || "").trim().toUpperCase(), r]));
+  if (typeof allRows !== "undefined" && allRows.length) { allRows = enrichRows(allRows); if (typeof drawSky === "function") drawSky(); }
   const countEl = document.getElementById("vetCount");
   const tbody = document.getElementById("vetBody");
   if (!tbody || !countEl) return;
