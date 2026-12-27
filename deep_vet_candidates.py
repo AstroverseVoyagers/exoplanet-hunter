@@ -1,6 +1,7 @@
 import csv
 import os
 import signal
+import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -20,6 +21,7 @@ HEADERS = [
     "Star", "TIC", "Radius_Rsun", "Teff_K", "Distance_pc",
     "TESS_TPF_Count", "Kepler_Count", "K2_Count",
     "JWST_Count", "HST_Count", "Gaia_RUWE", "Binary_Flag",
+    "SDE", "Centroid_Shift_px", "Centroid_Flag",
     "TPF_Plot", "ExoFOP_URL"
 ]
 
@@ -65,8 +67,47 @@ def vet_star(star):
                 plt.savefig(path, dpi=120, bbox_inches="tight")
                 plt.close("all")
                 row["TPF_Plot"] = path
+                try:
+                    if mask is not None and mask.any():
+                        ap_flux = tpf.flux.value[:, mask]
+                        total_flux = np.nansum(ap_flux, axis=1)
+                        valid = np.isfinite(total_flux)
+                        if valid.sum() > 20:
+                            col_c, row_c = tpf.estimate_centroids(aperture_mask=mask)
+                            cx = col_c.value
+                            cy = row_c.value
+                            thresh = np.nanpercentile(total_flux[valid], 5)
+                            in_transit = valid & (total_flux <= thresh)
+                            out_transit = valid & (total_flux > thresh)
+                            dx = np.nanmedian(cx[in_transit]) - np.nanmedian(cx[out_transit])
+                            dy = np.nanmedian(cy[in_transit]) - np.nanmedian(cy[out_transit])
+                            shift = float(np.hypot(dx, dy))
+                            if np.isfinite(shift):
+                                row["Centroid_Shift_px"] = f"{shift:.3f}"
+                                row["Centroid_Flag"] = "BG_EB_RISK" if shift > 0.5 else "CENTER_OK"
+                except Exception as e:
+                    print(f"[{star}] Centroid error: {e}")
     except Exception as e:
         print(f"[{star}] TPF error: {e}")
+
+    try:
+        lc_search = lk.search_lightcurve(star, mission="TESS")
+        if len(lc_search) > 0:
+            lc = lc_search[0].download()
+            if lc is not None:
+                lc = lc.remove_nans().normalize()
+                bls = lc.to_periodogram(method="bls")
+                power = np.asarray(bls.power.value, dtype=float)
+                power = power[np.isfinite(power)]
+                if len(power) > 0:
+                    max_power = float(np.max(power))
+                    median_power = float(np.median(power))
+                    std_power = float(np.std(power))
+                    if std_power > 0:
+                        sde = (max_power - median_power) / std_power
+                        row["SDE"] = f"{sde:.2f}"
+    except Exception as e:
+        print(f"[{star}] SDE error: {e}")
 
     for mission, key in (("Kepler", "Kepler_Count"), ("K2", "K2_Count")):
         try:
