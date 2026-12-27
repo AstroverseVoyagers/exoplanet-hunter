@@ -172,6 +172,7 @@
     <button class="tab-btn active" data-tab="mapTab">🌌 All-Sky Map & Orbit Viewer</button>
     <button class="tab-btn" data-tab="novelTab">✨ Low-Info / Unlisted Discoveries (<span id="novelCount">0</span>)</button>
     <button class="tab-btn" data-tab="vetTab">🔭 NASA & Gaia Vetting (<span id="vetCount">0</span>)</button>
+    <button class="tab-btn" data-tab="goldTab">💎 Goldmine Leads (<span id="goldCount">0</span>)</button>
     <button class="tab-btn" data-tab="allTab">📋 All Scanned Stars (<span id="allCount">0</span>)</button>
   </div>
 
@@ -287,6 +288,34 @@
     </div>
   </div>
 
+  <div class="tab-pane" id="goldTab">
+    <section class="panel">
+      <div style="padding:14px 16px; border-bottom:1px solid var(--border);">
+        <h2 style="margin:0 0 4px; font-size:0.98rem;">💎 Goldmine Leads — Unlisted &amp; High-Proof</h2>
+        <p style="margin:0; font-size:0.78rem; color:var(--muted);">Strict 4-green-light filter: <strong>Power &ge; 100</strong>, <strong>0.8–15 R⊕</strong>, <strong>OddEven &lt; 3.0 &amp; |Sec_SNR| &lt; 4.0</strong>, and <strong>Gaia RUWE &lt; 1.4</strong> (or pending).</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Star</th><th>TIC</th><th>Period (d)</th><th>Power</th><th>Size (R⊕)</th><th>OddEven</th><th>Sec. SNR</th><th>Gaia RUWE</th><th>Action</th></tr>
+          </thead>
+          <tbody id="goldBody"><tr><td colspan="9" style="text-align:center; padding:18px; color:var(--muted);">Loading live candidate data...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel">
+      <div style="padding:14px 16px; border-bottom:1px solid var(--border);">
+        <h2 style="margin:0 0 4px; font-size:0.95rem;">👀 Near-Miss Watchlist (Passed 3 of 4 Checks)</h2>
+        <p style="margin:0; font-size:0.78rem; color:var(--muted);">Closest leads missing one green light before counting as a Goldmine Lead.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Star</th><th>TIC</th><th>Power</th><th>Size (R⊕)</th><th>Gaia RUWE</th><th>What's Missing</th><th>Links</th></tr></thead>
+          <tbody id="nearMissBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
   <div class="tab-pane" id="allTab">
     <section class="card">
       <div class="card-head">
@@ -1033,6 +1062,67 @@ renderAllTable();
 selectTarget(allRows.find(r => r.isPass) || allRows[0]);
 drawOrbit();
 syncAll();
+const KNOWN_FALSE_OR_ALIAS = new Set(["HD 222326", "TIC 176860064"]);
+async function updateGoldmineTab() {
+  const goldBody = document.getElementById("goldBody");
+  const nearBody = document.getElementById("nearMissBody");
+  const countEl = document.getElementById("goldCount");
+  if (!goldBody || !nearBody || !countEl) return;
+  try {
+    const [pRes, vRes] = await Promise.all([
+      fetch(NOVEL_URL + "?t=" + Date.now()),
+      fetch(VETTED_URL + "?t=" + Date.now()).catch(() => null)
+    ]);
+    if (!pRes.ok) {
+      goldBody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:18px; color:var(--muted);">Waiting for potential_discoveries.csv.</td></tr>';
+      return;
+    }
+    const pRows = parseCSV(await pRes.text());
+    const vMap = new Map();
+    if (vRes && vRes.ok) {
+      parseCSV(await vRes.text()).forEach(v => { if (v.Star) vMap.set(v.Star.trim().toUpperCase(), v); });
+    }
+    const gold = [], near = [];
+    pRows.forEach(r => {
+      const star = (r.Star || "").trim();
+      const key = star.toUpperCase();
+      if (!star || KNOWN_FALSE_OR_ALIAS.has(key) || KNOWN_FALSE_OR_ALIAS.has("TIC " + (r.TIC || "").trim())) return;
+      const power = parseFloat(r.Power) || 0, re = parseFloat(r.R_earth) || 0;
+      const oe = Math.abs(parseFloat(r.OddEven_sig) || 0), sec = Math.abs(parseFloat(r.Sec_SNR) || 0);
+      const v = vMap.get(key) || {};
+      const ruwe = v.Gaia_RUWE ? parseFloat(v.Gaia_RUWE) : null;
+      const passPower = power >= 100, passSize = re >= 0.8 && re <= 15, passShape = oe < 3.0 && sec < 4.0, passGaia = ruwe === null || ruwe < 1.4;
+      const score = [passPower, passSize, passShape, passGaia].filter(Boolean).length;
+      const missing = [];
+      if (!passPower) missing.push(`Low power (${power.toFixed(1)})`);
+      if (!passSize) missing.push(`Size ${re.toFixed(1)} R⊕`);
+      if (!passShape) missing.push(sec >= 4.0 ? `Sec. eclipse (${sec.toFixed(1)})` : `Odd/Even (${oe.toFixed(1)}σ)`);
+      if (!passGaia) missing.push(`Binary? RUWE ${ruwe.toFixed(2)}`);
+      const item = { r, v, star, power, re, oe, sec, ruwe, missing };
+      if (score === 4) gold.push(item); else if (score === 3) near.push(item);
+    });
+    gold.sort((a, b) => b.power - a.power);
+    near.sort((a, b) => b.power - a.power);
+    countEl.textContent = gold.length;
+    goldBody.innerHTML = !gold.length
+      ? '<tr><td colspan="9" style="text-align:center; padding:18px; color:var(--muted);"><strong>0 stars</strong> pass all 4 strict checks yet. Keep the scanner running!</td></tr>'
+      : gold.map(({ r, v, star, power, re, oe, sec, ruwe }) => {
+          const ruweTxt = ruwe !== null ? `${ruwe.toFixed(2)} <span class="badge pass">Single</span>` : '<span class="badge warn">Pending</span>';
+          const exo = r.ExoFOP_Link || v.ExoFOP_URL || "";
+          return `<tr><td><strong>${star}</strong></td><td>${r.TIC || "—"}</td><td>${r.Period_d || "—"}</td><td><strong>${power.toFixed(1)}</strong></td><td>${re.toFixed(2)}</td><td>${oe.toFixed(2)}σ</td><td>${sec.toFixed(2)}</td><td>${ruweTxt}</td><td>${exo ? `<a href="${exo}" target="_blank" rel="noopener">ExoFOP</a>` : "—"}</td></tr>`;
+        }).join("");
+    nearBody.innerHTML = near.length
+      ? near.map(({ r, v, star, power, re, ruwe, missing }) => {
+          const exo = r.ExoFOP_Link || v.ExoFOP_URL || "";
+          const plot = `${BASE_RAW}candidate_plots/${star.replace(/ /g, "_")}.png`;
+          return `<tr><td><strong>${star}</strong></td><td>${r.TIC || "—"}</td><td>${power.toFixed(1)}</td><td>${re.toFixed(2)}</td><td>${ruwe !== null ? ruwe.toFixed(2) : "Pending"}</td><td><span class="badge warn">${missing.join(", ")}</span></td><td>${exo ? `<a href="${exo}" target="_blank" rel="noopener">ExoFOP</a> · ` : ""}<a href="${plot}" target="_blank" rel="noopener">Plot</a></td></tr>`;
+        }).join("")
+      : '<tr><td colspan="7" style="text-align:center; padding:14px; color:var(--muted);">No 3-of-4 near-misses yet.</td></tr>';
+  } catch (e) {
+    goldBody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:18px; color:var(--muted);">Could not load candidate CSVs right now.</td></tr>';
+  }
+}
+updateGoldmineTab();
 </script>
 </body>
 </html>
