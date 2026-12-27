@@ -140,6 +140,13 @@
     border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 12px; padding: 12px 14px;
     font-size: 0.82rem; line-height: 1.45;
   }
+  /* Professional observatory polish */
+  table td, .kpi .num { font-variant-numeric: tabular-nums; }
+  tbody tr:hover { background: rgba(56, 189, 248, 0.06); }
+  thead th { position: sticky; top: 0; background: #0c1426; z-index: 1; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.7rem; }
+  .panel { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28); }
+  .badge { font-weight: 600; letter-spacing: 0.02em; }
+  .badge.fail { background: rgba(248, 113, 113, 0.16); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.4); }
 </style>
 </head>
 <body>
@@ -266,7 +273,7 @@
     <div class="panel">
       <div style="padding:14px 16px; border-bottom:1px solid var(--border);">
         <h2 style="margin:0 0 4px; font-size:0.98rem;">Deep NASA & Gaia DR3 Vetting (<code>vetted_discoveries.csv</code>)</h2>
-        <p style="margin:0; font-size:0.78rem; color:var(--muted);">Auto-populated by <code>deep_vet_candidates.py</code> after each GitHub Actions scan. Under <strong>Gaia RUWE &le; 1.4</strong> looks like a single star; over <strong>1.4</strong> hints at a hidden binary.</p>
+        <p style="margin:0; font-size:0.78rem; color:var(--muted);">Auto-populated by <code>deep_vet_candidates.py</code> after each GitHub Actions scan. NASA-style checks: Gaia RUWE ≤ 1.4 (single star), SDE ≥ 7.0 (strong transit signal), and TESS pixel centroid shift ≤ 0.5 px (low background-binary risk).</p>
       </div>
       <div class="table-wrap">
         <table>
@@ -281,11 +288,13 @@
               <th>Kepler / K2</th>
               <th>JWST / HST</th>
               <th>Gaia RUWE</th>
+              <th>SDE</th>
+              <th>Centroid</th>
               <th>Links</th>
             </tr>
           </thead>
           <tbody id="vetBody">
-            <tr><td colspan="10" style="text-align:center; padding:18px; color:var(--muted);">Waiting for first GitHub Actions run with <code>deep_vet_candidates.py</code> to generate <code>vetted_discoveries.csv</code>.</td></tr>
+            <tr><td colspan="12" style="text-align:center; padding:18px; color:var(--muted);">Waiting for first GitHub Actions run with <code>deep_vet_candidates.py</code> to generate <code>vetted_discoveries.csv</code>.</td></tr>
           </tbody>
         </table>
       </div>
@@ -933,7 +942,7 @@ function renderVettedTable(rows) {
   if (!tbody || !countEl) return;
   countEl.textContent = rows.length;
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:18px; color:var(--muted);">No vetted discoveries yet — run <strong>Actions → Exoplanet Scanner → Run workflow</strong> after adding <code>deep_vet_candidates.py</code>.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; padding:18px; color:var(--muted);">No vetted discoveries yet — run <strong>Actions → Exoplanet Scanner → Run workflow</strong> after adding <code>deep_vet_candidates.py</code>.</td></tr>';
     return;
   }
   tbody.innerHTML = rows.map(r => {
@@ -950,6 +959,10 @@ function renderVettedTable(rows) {
     const flagBadge = flag === "POSSIBLE_BINARY"
       ? ' <span class="badge warn">Binary?</span>'
       : (flag === "SINGLE_OK" ? ' <span class="badge pass">Single</span>' : "");
+    const sdeVal = r.SDE !== "" && r.SDE !== undefined && !isNaN(Number(r.SDE)) ? Number(r.SDE) : null;
+    const sdeCell = sdeVal !== null ? `${sdeVal} ${sdeVal >= 7.0 ? '<span class="badge pass">Strong</span>' : '<span class="badge warn">Weak</span>'}` : "—";
+    const cVal = r.Centroid_Shift_px !== "" && r.Centroid_Shift_px !== undefined ? r.Centroid_Shift_px : null;
+    const centroidCell = cVal !== null ? `${cVal} px ${r.Centroid_Flag === "BG_EB_RISK" ? '<span class="badge fail">BG EB Risk</span>' : '<span class="badge pass">Centered</span>'}` : "—";
     const exo = r.ExoFOP_URL ? `<a href="${r.ExoFOP_URL}" target="_blank" rel="noopener">ExoFOP</a>` : "";
     const plot = r.TPF_Plot ? ` · <a href="${BASE_RAW + r.TPF_Plot}" target="_blank" rel="noopener">TPF Plot</a>` : "";
     return `<tr>
@@ -962,6 +975,8 @@ function renderVettedTable(rows) {
       <td>${kk}</td>
       <td>${jh}</td>
       <td>${ruwe}${flagBadge}</td>
+      <td>${sdeCell}</td>
+      <td>${centroidCell}</td>
       <td>${exo}${plot}</td>
     </tr>`;
   }).join("");
