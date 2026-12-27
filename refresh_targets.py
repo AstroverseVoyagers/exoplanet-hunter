@@ -4,7 +4,7 @@ import random
 
 TARGETS_FILE = "targets.txt"
 CSV_FILE = "exoplanet_results.csv"
-NEW_COUNT = 350  # Plenty of fresh stars per 5.5-hour block (never runs dry)
+NEW_COUNT = 800  # Plenty of fresh stars per 5.5-hour block (never runs dry)
 
 done = set()
 if os.path.exists(CSV_FILE):
