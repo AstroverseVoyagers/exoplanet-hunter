@@ -148,7 +148,9 @@ def main():
     if not candidates:
         print("No candidates to vet.")
         return
-
+    candidates = [c for c in candidates if c.get("Star", "").strip().upper() not in {"HD 222326", "TIC 176860064"}]
+    candidates.sort(key=lambda c: float(c.get("Power") or 0), reverse=True)
+    
     use_alarm = hasattr(signal, "SIGALRM")
     if use_alarm:
         signal.signal(signal.SIGALRM, _handle_timeout)
