@@ -924,7 +924,12 @@ function parseCSV(text) {
   return lines.slice(1).map(line => {
     const cols = parseCSVLine(line);
     const obj = {};
-    headers.forEach((h, i) => { obj[h.toLowerCase()] = (cols[i] || "").trim(); });
+    headers.forEach((h, i) => {
+      const key = h.trim();
+      const val = (cols[i] || "").trim();
+      obj[key] = val;
+      obj[key.toLowerCase()] = val;
+    });
     // Support future rows written with RA/Dec even if header lacked them
     if (cols.length >= 13) {
       if (!obj.ra && cols[11]) obj.ra = cols[11];
@@ -936,7 +941,11 @@ function parseCSV(text) {
 
 function renderVettedTable(rows) {
   window._vettedMap = new Map(rows.map(r => [(r.Star || "").trim().toUpperCase(), r]));
-  if (typeof allRows !== "undefined" && allRows.length) { allRows = enrichRows(allRows); if (typeof drawSky === "function") drawSky(); }
+  if (typeof allRows !== "undefined" && allRows.length) {
+    allRows = enrichRows(allRows);
+    if (typeof updateKPIs === "function") updateKPIs();
+    if (typeof drawSky === "function") drawSky();
+  }
   const countEl = document.getElementById("vetCount");
   const tbody = document.getElementById("vetBody");
   if (!tbody || !countEl) return;
@@ -1049,6 +1058,8 @@ async function syncAll() {
   renderAllTable();
   const firstCandidate = allRows.find(r => r.isPass) || allRows[0];
   if (firstCandidate) selectTarget(firstCandidate);
+  if (typeof drawSky === "function") drawSky();
+  if (typeof updateGoldmineTab === "function") updateGoldmineTab();;
 }
 
 function switchTab(id) {
