@@ -180,6 +180,7 @@
     <button class="tab-btn" data-tab="novelTab">✨ Low-Info / Unlisted Discoveries (<span id="novelCount">0</span>)</button>
     <button class="tab-btn" data-tab="vetTab">🔭 NASA & Gaia Vetting (<span id="vetCount">0</span>)</button>
     <button class="tab-btn" data-tab="goldTab">💎 Goldmine Leads (<span id="goldCount">0</span>)</button>
+    <button class="tab-btn" data-tab="eliteTab">🏆 Elite Verified (<span id="eliteCount">0</span>)</button>
     <button class="tab-btn" data-tab="allTab">📋 All Scanned Stars (<span id="allCount">0</span>)</button>
   </div>
 
@@ -329,6 +330,7 @@
       </div>
     </section>
   </div>
+  <div class="tab-pane" id="eliteTab"><section class="panel"><div style="padding:14px 16px; border-bottom:1px solid var(--border);"><h2 style="margin:0 0 4px; font-size:0.98rem;">🏆 Elite Verified — Goldmine + NASA &amp; Gaia Approved</h2><p style="margin:0; font-size:0.78rem; color:var(--muted);">The strictest tab on the dashboard. Shows <strong>only</strong> unlisted stars that pass <strong>both</strong>: (1) <strong>Goldmine</strong> (<code>Power &ge; 100</code>, <code>0.8–15 R⊕</code>, <code>OddEven &lt; 3.0</code>, <code>|Sec_SNR| &lt; 4.0</code>) and (2) <strong>Live NASA/Gaia</strong> (<code>Gaia RUWE &lt; 1.4</code>, <code>SDE &ge; 7.0</code>, <code>CENTER_OK</code>).</p></div><div class="table-wrap"><table><thead><tr><th>Star</th><th>TIC</th><th>Period (d)</th><th>Power</th><th>Size (R⊕)</th><th>SDE</th><th>Gaia RUWE</th><th>Centroid</th><th>Links</th></tr></thead><tbody id="eliteBody"><tr><td colspan="9" style="text-align:center; padding:18px; color:var(--muted);">Loading live vetting data...</td></tr></tbody></table></div></section></div>
   <div class="tab-pane" id="allTab">
     <section class="card">
       <div class="card-head">
@@ -1166,6 +1168,7 @@ async function updateGoldmineTab() {
   }
 }
 updateGoldmineTab();
+function updateEliteTab() { const tbody = document.getElementById("eliteBody"); const countEl = document.getElementById("eliteCount"); if (!tbody || !countEl) return; const vMap = window._vettedMap || new Map(); const rows = (typeof allRows !== "undefined" ? allRows : []).filter(t => { const key = (t.star || "").trim().toUpperCase(); const v = vMap.get(key); if (!v) return false; const isGold = t.isPass && !t.isKnownHost && t.power >= 100 && t.r_earth >= 0.8 && t.r_earth <= 15 && Math.abs(t.oddEven) < 3.0 && Math.abs(t.secSnr) < 4.0; const ruwe = parseFloat(v.Gaia_RUWE ?? v.gaia_ruwe); const sde = parseFloat(v.SDE ?? v.sde); const cFlag = String(v.Centroid_Flag ?? v.centroid_flag ?? "").toUpperCase(); return isGold && Number.isFinite(ruwe) && ruwe < 1.4 && Number.isFinite(sde) && sde >= 7.0 && cFlag === "CENTER_OK"; }); countEl.textContent = rows.length; if (!rows.length) { tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:18px; color:var(--muted);"><strong>0 stars</strong> have passed <em>both</em> Goldmine and live NASA/Gaia vetting yet. The first match that lands here is your highest-priority discovery lead!</td></tr>'; return; } tbody.innerHTML = rows.map(t => { const v = vMap.get((t.star || "").trim().toUpperCase()) || {}; const exo = v.ExoFOP_URL || v.exofop_url || ""; const plot = v.TPF_Plot || v.tpf_plot || ""; const linkParts = []; if (exo) linkParts.push(`<a href="${exo}" target="_blank" rel="noopener">ExoFOP</a>`); if (plot) linkParts.push(`<a href="${BASE_RAW + plot}" target="_blank" rel="noopener">TPF</a>`); return `<tr><td><strong>${t.star}</strong></td><td>${t.tic || "—"}</td><td>${Number.isFinite(t.period) ? t.period.toFixed(4) : "—"}</td><td><strong>${Number.isFinite(t.power) ? t.power.toFixed(1) : "—"}</strong></td><td>${Number.isFinite(t.r_earth) ? t.r_earth.toFixed(2) : "—"}</td><td>${v.SDE ?? v.sde} <span class="badge pass">Strong</span></td><td>${v.Gaia_RUWE ?? v.gaia_ruwe} <span class="badge pass">Single</span></td><td>${v.Centroid_Shift_px ?? v.centroid_shift_px} px <span class="badge pass">OK</span></td><td>${linkParts.join(" · ") || "—"}</td></tr>`; }).join(""); } if (typeof updateGoldmineTab === "function") { const _origGold = updateGoldmineTab; updateGoldmineTab = async function() { await _origGold(); updateEliteTab(); }; } updateEliteTab();
 </script>
 </body>
 </html>
