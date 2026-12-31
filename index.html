@@ -195,7 +195,7 @@
             <button class="pill" data-filter="PASS">All PASS</button>
             <button class="pill" data-filter="NOVEL">Unlisted / Low-Info</button>
             <button class="pill" data-filter="ALL">PASS + FAIL</button>
-            <button class="pill" data-filter="GOLD">💎 Goldmine</button>
+            <button class="pill" data-filter="ELITE">🏆 Elite Verified</button> <button class="pill" data-filter="GOLD">💎 Goldmine</button>
             <button class="pill" data-filter="VETTED">🔭 Gaia Vetted</button>
             <button class="pill" data-filter="KNOWN">🪐 Discovered</button>
             <button class="pill" data-filter="FAIL">FAIL Only</button>
@@ -203,7 +203,7 @@
         </div>
         <canvas id="skyCanvas"></canvas>
         <div class="legend">
-          <span><span class="dot" style="background:#facc15; box-shadow:0 0 8px #facc15;"></span>Goldmine Lead (4/4 checks)</span>
+          <span><span class="dot" style="background:#e879f9; border:1px solid #fff;"></span>Elite Verified (Goldmine + NASA/Gaia)</span> <span><span class="dot" style="background:#facc15; box-shadow:0 0 8px #facc15;"></span>Goldmine Lead (4/4 checks)</span>
           <span><span class="dot" style="background:#38bdf8; box-shadow:0 0 8px #38bdf8;"></span>NASA &amp; Gaia Vetted (RUWE &lt; 1.4)</span>
           <span><span class="dot" style="background:#34d399; box-shadow:0 0 8px #34d399;"></span>Already Discovered</span>
           <span><span class="dot" style="background:#f87171;"></span>FAIL / Filtered (hidden in Top Map)</span>
@@ -437,24 +437,24 @@ function enrichRows(list) {
     const isPass = (t.status || "").toUpperCase().includes("PASS");
     const isFail = (t.status || "").toUpperCase().includes("FAIL");
     const isKnownHost = KNOWN_HOSTS.has(key) || KNOWN_HOSTS.has("TIC " + String(t.tic || "").trim());
-    const isVettedOK = Boolean(window._vettedMap && window._vettedMap.get(key) && parseFloat(window._vettedMap.get(key).Gaia_RUWE) < 1.4);
+    const _v = window._vettedMap && window._vettedMap.get(key); const _ruwe = _v ? parseFloat(_v.Gaia_RUWE ?? _v.gaia_ruwe) : NaN; const _sde = _v ? parseFloat(_v.SDE ?? _v.sde) : NaN; const _cFlag = _v ? String(_v.Centroid_Flag ?? _v.centroid_flag ?? "").toUpperCase() : ""; const isVettedOK = Boolean(_v && Number.isFinite(_ruwe) && _ruwe < 1.4);
     const isGold = isPass && !isKnownHost && t.power >= 100 && t.r_earth >= 0.8 && t.r_earth <= 15 && Math.abs(t.oddEven) < 3.0 && Math.abs(t.secSnr) < 4.0 && !(window._vettedMap && window._vettedMap.get(key) && parseFloat(window._vettedMap.get(key).Gaia_RUWE) >= 1.4);
-    const filteredStatus = (isPass && !isKnownHost && !isGold) ? "FAIL (FILTERED)" : t.status;
+    const isElite = Boolean(isGold && Number.isFinite(_ruwe) && _ruwe < 1.4 && Number.isFinite(_sde) && _sde >= 7.0 && _cFlag === "CENTER_OK"); const filteredStatus = (isPass && !isKnownHost && !isGold) ? "FAIL (FILTERED)" : t.status;
     if (isPass && !isKnownHost && !isGold) t.filteredStatus = "FAIL (FILTERED)";
-    const isNovel = isPass && (novelSet.has(key) || (novelRows.length === 0 && !isKnownHost));
+    const isPromisingLow = isPass && !isKnownHost && t.power >= 50 && t.r_earth >= 0.8 && t.r_earth <= 15 && Math.abs(t.oddEven) < 3.0 && Math.abs(t.secSnr) < 4.0 && !(Number.isFinite(_ruwe) && _ruwe >= 1.4); const isNovel = isPromisingLow;
     return {
       ...t,
       ra, dec,
       constellation: known.constellation || (ra !== null ? "Sky Mapped" : "Pending Coords"),
       alias: known.alias || "",
-      isPass, isFail, isNovel, isGold, isVettedOK, isKnownHost, filteredStatus,
+      isPass, isFail, isNovel, isElite, isGold, isVettedOK, isKnownHost, filteredStatus,
       priority: isNovel ? (t.power >= 100 ? "HIGH" : "LOW (weak power)") : "KNOWN / CHECKED"
     };
   });
 }
 
 function rebuildNovelFromAll() {
-  if (novelRows.length === 0) {
+  if (true) {
     novelRows = allRows.filter(r => r.isNovel);
   }
 }
@@ -489,7 +489,7 @@ const bgStars = Array.from({ length: 200 }, (_, i) => {
 function mapTargets() {
   return allRows.filter(t => {
     if (!t.isPass && !t.isFail) return false;
-    if (mapFilter === "QUALITY") return t.isGold || t.isVettedOK || t.isKnownHost;
+    if (mapFilter === "ELITE") return t.isElite; if (mapFilter === "QUALITY") return t.isElite || t.isGold || t.isVettedOK || t.isKnownHost;
     if (mapFilter === "PASS") return t.isGold || t.isKnownHost;
     if (mapFilter === "NOVEL") return t.isNovel;
     if (mapFilter === "FAIL") return t.isFail;
@@ -604,7 +604,7 @@ function drawSky() {
   mapped.forEach(t => {
     const p = projectSky(t.ra, t.dec, w, h, unmappedArea);
     const isSel = selected && selected.star === t.star;
-    const color = t.isGold ? "#facc15" : t.isKnownHost ? "#34d399" : t.isVettedOK ? "#38bdf8" : (t.isFail || t.filteredStatus === "FAIL (FILTERED)") ? "#f87171" : "#a78bfa";
+    const color = t.isElite ? "#e879f9" : t.isGold ? "#facc15" : t.isKnownHost ? "#34d399" : t.isVettedOK ? "#38bdf8" : (t.isFail || t.filteredStatus === "FAIL (FILTERED)") ? "#f87171" : "#a78bfa";
 
     if (isSel) {
       skyCtx.beginPath();
@@ -619,7 +619,7 @@ function drawSky() {
     skyCtx.shadowColor = color;
     skyCtx.shadowBlur = isSel ? 14 : 9;
     skyCtx.fill();
-    skyCtx.shadowBlur = 0;
+    skyCtx.shadowBlur = 0; if (t.isElite) { skyCtx.strokeStyle = "#ffffff"; skyCtx.lineWidth = 1.6; skyCtx.stroke(); }
 
     skyCtx.fillStyle = isSel ? "#fff" : "#cbd5e1";
     skyCtx.font = isSel ? "bold 11.5px sans-serif" : "10.5px sans-serif";
@@ -649,7 +649,7 @@ function drawSky() {
       const x = 24 + col * colW;
       const y = topY + 34 + row * 24;
       const isSel = selected && selected.star === t.star;
-      const color = t.isGold ? "#facc15" : t.isKnownHost ? "#34d399" : t.isVettedOK ? "#38bdf8" : (t.isFail || t.filteredStatus === "FAIL (FILTERED)") ? "#f87171" : "#a78bfa";
+      const color = t.isElite ? "#e879f9" : t.isGold ? "#facc15" : t.isKnownHost ? "#34d399" : t.isVettedOK ? "#38bdf8" : (t.isFail || t.filteredStatus === "FAIL (FILTERED)") ? "#f87171" : "#a78bfa";
 
       skyCtx.save();
       skyCtx.setLineDash([2, 2]);
@@ -827,7 +827,7 @@ function drawOrbit() {
 
 function renderNovelTable() {
   const q = (document.getElementById("novelSearch").value || "").toLowerCase();
-  const rows = novelRows.filter(t => !q || t.star.toLowerCase().includes(q) || String(t.tic).includes(q));
+  const rows = novelRows.filter(t => t.isNovel && (!q || t.star.toLowerCase().includes(q) || String(t.tic).includes(q)));
   const tbody = document.getElementById("novelBody");
   if (rows.length === 0) {
     tbody.innerHTML = `<tr><td colspan="11" style="color:var(--muted);padding:14px;">No unlisted/low-info candidates match right now.</td></tr>`;
@@ -1047,7 +1047,7 @@ async function syncAll() {
       ra: r.ra ? parseFloat(r.ra) : null,
       dec: r.dec ? parseFloat(r.dec) : null
     })));
-    if (!loadedNovel) {
+    if (true) {
       novelRows = allRows.filter(r => r.isNovel);
     }
     statusEl.textContent = `Live synced from GitHub (${allRows.length} stars · ${loadedNovel ? "potential_discoveries.csv active" : "fallback watchlist"}).`;
