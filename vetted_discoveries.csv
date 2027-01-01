@@ -1,9 +1,11 @@
 Star,TIC,Radius_Rsun,Teff_K,Distance_pc,TESS_TPF_Count,Kepler_Count,K2_Count,JWST_Count,HST_Count,Gaia_RUWE,Binary_Flag,SDE,Centroid_Shift_px,Centroid_Flag,TPF_Plot,ExoFOP_URL
-HD 29248,229087301,nan,22000.0,211.917,,0,0,0,0,3.11,POSSIBLE_BINARY,12.78,,,,https://exofop.ipac.caltech.edu/tess/target.php?id=229087301
-HD 127972,128116539,nan,nan,nan,8,0,0,,,,,10.62,0.170,CENTER_OK,candidate_plots/tpf_HD_127972.png,https://exofop.ipac.caltech.edu/tess/target.php?id=128116539
-HD 195178,15788257,125.652,3302.0,434.726,12,0,0,,,1.12,SINGLE_OK,11.25,0.016,CENTER_OK,candidate_plots/tpf_HD_195178.png,https://exofop.ipac.caltech.edu/tess/target.php?id=15788257
+HD 29248,229087301,nan,22000.0,211.917,8,0,0,0,0,3.11,POSSIBLE_BINARY,12.78,0.070,CENTER_OK,candidate_plots/tpf_HD_29248.png,https://exofop.ipac.caltech.edu/tess/target.php?id=229087301
+HD 127972,128116539,nan,nan,nan,8,0,0,0,0,,,10.62,0.170,CENTER_OK,candidate_plots/tpf_HD_127972.png,https://exofop.ipac.caltech.edu/tess/target.php?id=128116539
+HD 35149,264592553,nan,nan,370.665,5,0,0,15,150,2.70,POSSIBLE_BINARY,13.54,0.005,CENTER_OK,candidate_plots/tpf_HD_35149.png,https://exofop.ipac.caltech.edu/tess/target.php?id=264592553
+HD 71150,3576222,2.77529,8147.0,108.263,12,0,0,,,0.92,SINGLE_OK,19.48,0.151,CENTER_OK,candidate_plots/tpf_HD_71150.png,https://exofop.ipac.caltech.edu/tess/target.php?id=3576222
+HD 195178,15788257,125.652,3302.0,434.726,12,0,0,0,0,,,11.25,0.016,CENTER_OK,candidate_plots/tpf_HD_195178.png,https://exofop.ipac.caltech.edu/tess/target.php?id=15788257
 HD 17685,201938311,nan,nan,383.705,13,0,0,0,0,1.15,SINGLE_OK,10.33,0.020,CENTER_OK,candidate_plots/tpf_HD_17685.png,https://exofop.ipac.caltech.edu/tess/target.php?id=201938311
-HIP 107530,25199836,55.6964,3686.0,728.706,1,0,0,0,0,1.06,SINGLE_OK,8.56,0.121,CENTER_OK,candidate_plots/tpf_HIP_107530.png,https://exofop.ipac.caltech.edu/tess/target.php?id=25199836
-HD 83993,25719394,61.8806,3516.0,416.749,6,0,0,0,0,,,12.24,0.002,CENTER_OK,candidate_plots/tpf_HD_83993.png,https://exofop.ipac.caltech.edu/tess/target.php?id=25719394
-HD 32683,366596661,nan,3244.0,283.932,10,0,,0,0,0.93,SINGLE_OK,7.04,0.070,CENTER_OK,candidate_plots/tpf_HD_32683.png,https://exofop.ipac.caltech.edu/tess/target.php?id=366596661
-HIP 12823,274033427,54.8221,4002.0,690.76,2,,0,0,0,1.04,SINGLE_OK,13.35,0.019,CENTER_OK,candidate_plots/tpf_HIP_12823.png,https://exofop.ipac.caltech.edu/tess/target.php?id=274033427
+HIP 107530,25199836,55.6964,3686.0,728.706,1,0,0,,,1.06,SINGLE_OK,8.56,0.121,CENTER_OK,candidate_plots/tpf_HIP_107530.png,https://exofop.ipac.caltech.edu/tess/target.php?id=25199836
+HD 83993,25719394,61.8806,3516.0,416.749,6,0,,0,0,1.23,SINGLE_OK,12.24,0.002,CENTER_OK,candidate_plots/tpf_HD_83993.png,https://exofop.ipac.caltech.edu/tess/target.php?id=25719394
+HD 32683,366596661,nan,3244.0,283.932,10,0,0,,,0.93,SINGLE_OK,7.04,0.070,CENTER_OK,candidate_plots/tpf_HD_32683.png,https://exofop.ipac.caltech.edu/tess/target.php?id=366596661
+HIP 12823,274033427,54.8221,4002.0,690.76,2,0,0,,,1.04,SINGLE_OK,13.35,0.019,CENTER_OK,candidate_plots/tpf_HIP_12823.png,https://exofop.ipac.caltech.edu/tess/target.php?id=274033427
