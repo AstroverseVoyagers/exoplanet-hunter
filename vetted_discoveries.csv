@@ -14,3 +14,7 @@ HD 217193,389129905,37.9482,3973.0,748.274,2,,0,0,0,1.01,SINGLE_OK,9.58,0.016,CE
 HD 72757,195185351,2.01569,7492.0,182.763,8,0,,0,0,0.90,SINGLE_OK,27.26,0.006,CENTER_OK,,AUTO_PASS,candidate_plots/tpf_HD_72757.png,https://exofop.ipac.caltech.edu/tess/target.php?id=195185351
 HD 75419,117414820,2.35977,7209.6,125.194,8,0,0,0,0,0.93,SINGLE_OK,14.61,,,,NEEDS_CHECK,,https://exofop.ipac.caltech.edu/tess/target.php?id=117414820
 HIP 5896,52194638,nan,6513.0,20.4331837,24,,0,0,0,,,10.73,0.027,CENTER_OK,,NEEDS_CHECK,candidate_plots/tpf_HIP_5896.png,https://exofop.ipac.caltech.edu/tess/target.php?id=52194638
+HD 216323,188873717,2.28251,8063.0,129.215,3,0,0,0,0,1.09,SINGLE_OK,16.85,0.000,CENTER_OK,,AUTO_PASS,candidate_plots/tpf_HD_216323.png,https://exofop.ipac.caltech.edu/tess/target.php?id=188873717
+HIP 57839,61942311,2.10647,7699.0,279.817,4,0,0,,,0.94,SINGLE_OK,11.07,0.030,CENTER_OK,,AUTO_PASS,candidate_plots/tpf_HIP_57839.png,https://exofop.ipac.caltech.edu/tess/target.php?id=61942311
+HD 79745,139381224,2.82418,7458.0,276.835,3,0,0,0,0,0.99,SINGLE_OK,21.78,0.028,CENTER_OK,,AUTO_PASS,candidate_plots/tpf_HD_79745.png,https://exofop.ipac.caltech.edu/tess/target.php?id=139381224
+HIP 1591,440121269,2.36488,7200.0,216.105,6,0,0,0,0,3.05,POSSIBLE_BINARY,19.67,0.016,CENTER_OK,,FAIL_BINARY_GAIA,candidate_plots/tpf_HIP_1591.png,https://exofop.ipac.caltech.edu/tess/target.php?id=440121269
